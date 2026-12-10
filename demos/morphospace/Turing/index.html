@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turing 斑紋｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+<style>
+  .gs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; max-width: 560px; width: 100%; margin: 0 auto; }
+  .gs canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 16px; background: #0c1016; touch-action: none; cursor: crosshair; }
+  .gs .ylab { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; color: var(--dim); }
+  .gs .xlab { grid-column: 2; text-align: center; color: var(--dim); }
+</style>
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Gray-Scott 反應擴散：兩種化學物質 U、V 互相反應並擴散，Turing (1952) 提出這類機制可以長出動物的斑紋。
+// 只有兩個參數：補充率 F 與移除率 k。「參數地圖」把 k 攤在橫軸、F 攤在縱軸，整張畫布就是形態空間。
+(function () {
+  'use strict';
+  const M = Morpho, el = M.el;
+  const N = 512;
+  const RANGE = { F: [0.006, 0.096], k: [0.04, 0.07] };
+  const p = { F: 0.0367, k: 0.0649, speed: 12 };
+  const params = [
+    { key: 'F', sym: 'F', label: '<i>F</i> 補充率', min: 0.006, max: 0.096, step: 0.0005, value: p.F, hint: 'U 從外界補進來的速率' },
+    { key: 'k', sym: 'k', label: '<i>k</i> 移除率', min: 0.04, max: 0.07, step: 0.0005, value: p.k, hint: 'V 被移除的速率' },
+    { key: 'speed', sym: 'v', label: '模擬速度', min: 1, max: 30, step: 1, value: p.speed, hint: '每幀跑幾步' },
+  ];
+  const presets = [
+    { name: '細胞分裂', values: { F: 0.0367, k: 0.0649 } },
+    { name: '迷宮', values: { F: 0.029, k: 0.057 } },
+    { name: '珊瑚', values: { F: 0.0545, k: 0.062 } },
+    { name: '孔洞', values: { F: 0.039, k: 0.058 } },
+    { name: '蟲紋', values: { F: 0.078, k: 0.061 } },
+    { name: '斑點', values: { F: 0.03, k: 0.062 } },
+    { name: '螺旋波', values: { F: 0.014, k: 0.045 } },
+  ];
+
+  const page = M.page({
+    title: 'Turing 斑紋',
+    subtitle: 'Gray-Scott 反應擴散：兩種物質邊反應邊擴散，只靠補充率 <i>F</i> 與移除率 <i>k</i> 就長出斑點、條紋、迷宮與會分裂的細胞',
+    tabs: ['參數地圖', '單一檢視'],
+  });
+  const card = M.card(page.wrap, 'view');
+  const badge = el('span', { class: 'badge' }), pill = el('span', { class: 'pill mono' });
+  const canvas = el('canvas', { width: N, height: N, role: 'img', 'aria-label': 'Gray-Scott 反應擴散模擬' });
+  const ylab = el('span', { class: 'mono ylab' }), xlab = el('span', { class: 'mono xlab' });
+  const hint = el('p', { class: 'hint' });
+  card.append(el('div', { class: 'topbar' }, badge, pill), el('div', { class: 'gs' }, ylab, canvas, xlab), hint);
+
+  const deck = M.card(page.wrap, 'deck');
+  const chips = M.chips(deck, '預設：', presets, (it) => { Object.assign(p, it.values); setMode(1, true); });
+  const sl = M.sliders(deck, params, p, (key) => { if (mode === 0 && key !== 'speed') setMode(1, true); else refresh(); });
+  const reseed = el('button', { type: 'button', class: 'btn', text: '重新播種' });
+  const pause = el('button', { type: 'button', class: 'btn', text: '暫停' });
+  deck.append(el('div', { class: 'foot' }, pause, reseed));
+
+  // ---- WebGL2 ----
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
+    hint.textContent = '這個瀏覽器不支援 WebGL2 浮點貼圖，無法執行模擬。';
+    return;
+  }
+  const VS = `#version 300 es
+    out vec2 uv;
+    void main() { uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
+  const SIM = `#version 300 es
+    precision highp float;
+    uniform sampler2D s;
+    uniform vec2 fk;      // 單一檢視的 F、k
+    uniform float map;    // 1 = 參數地圖：F、k 隨位置變
+    uniform vec4 range;   // Fmin, Fmax, kmin, kmax
+    uniform vec3 brush;   // 滑鼠塗抹位置 (uv) 與半徑，半徑 0 = 不塗
+    in vec2 uv; out vec4 o;
+    void main() {
+      vec2 px = 1.0 / vec2(textureSize(s, 0));
+      vec2 c = texture(s, uv).rg;
+      vec2 lap = -c
+        + 0.2 * (texture(s, uv + vec2(px.x, 0.0)).rg + texture(s, uv - vec2(px.x, 0.0)).rg
+               + texture(s, uv + vec2(0.0, px.y)).rg + texture(s, uv - vec2(0.0, px.y)).rg)
+        + 0.05 * (texture(s, uv + px).rg + texture(s, uv - px).rg
+                + texture(s, uv + vec2(px.x, -px.y)).rg + texture(s, uv + vec2(-px.x, px.y)).rg);
+      float F = mix(fk.x, mix(range.x, range.y, uv.y), map);
+      float k = mix(fk.y, mix(range.z, range.w, uv.x), map);
+      float r = c.x * c.y * c.y;
+      vec2 n = c + vec2(0.2097 * lap.x - r + F * (1.0 - c.x), 0.105 * lap.y + r - (F + k) * c.y);
+      if (brush.z > 0.0 && distance(uv, brush.xy) < brush.z) n = vec2(0.5, 0.25);
+      o = vec4(clamp(n, 0.0, 1.0), 0.0, 1.0);
+    }`;
+  const SHOW = `#version 300 es
+    precision highp float;
+    uniform sampler2D s;
+    in vec2 uv; out vec4 o;
+    void main() {
+      float t = smoothstep(0.03, 0.38, texture(s, uv).g);
+      vec3 a = vec3(0.047, 0.063, 0.086), b = vec3(0.16, 0.42, 0.47), c = vec3(0.96, 0.84, 0.58);
+      o = vec4(mix(mix(a, b, smoothstep(0.0, 0.5, t)), c, smoothstep(0.35, 1.0, t)), 1.0);
+    }`;
+  function program(fs) {
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    return prog;
+  }
+  const sim = program(SIM), show = program(SHOW);
+  const U = (prog, n) => gl.getUniformLocation(prog, n);
+  const targets = [0, 1].map(() => {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, N, N, 0, gl.RGBA, gl.FLOAT, null);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fbo };
+  });
+  gl.bindVertexArray(gl.createVertexArray());
+  gl.viewport(0, 0, N, N);
+  let cur = 0;
+
+  // 播種：整片 U=1、V=0，再放幾塊 V。參數地圖要每個角落都有種子，所以鋪成格狀。
+  function seed(dense) {
+    const data = new Float32Array(N * N * 4);
+    for (let i = 0; i < N * N; i++) { data[i * 4] = 1; data[i * 4 + 3] = 1; }
+    const spot = (cx, cy, r) => {
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const X = cx + x, Y = cy + y;
+        if (X < 0 || Y < 0 || X >= N || Y >= N || x * x + y * y > r * r) continue;
+        const o = (Y * N + X) * 4;
+        data[o] = 0.5; data[o + 1] = 0.25;
+      }
+    };
+    if (dense) {
+      for (let y = 12; y < N; y += 24) for (let x = 12; x < N; x += 24) spot(x + ((Math.random() * 12) | 0) - 6, y + ((Math.random() * 12) | 0) - 6, 3);
+    } else {
+      for (let i = 0; i < 36; i++) spot((Math.random() * N) | 0, (Math.random() * N) | 0, 4 + ((Math.random() * 5) | 0));
+    }
+    gl.bindTexture(gl.TEXTURE_2D, targets[cur].tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, data);
+  }
+
+  let mode = 0, running = true, brush = null;
+  function step(n) {
+    gl.useProgram(sim);
+    gl.uniform2f(U(sim, 'fk'), p.F, p.k);
+    gl.uniform1f(U(sim, 'map'), mode === 0 ? 1 : 0);
+    gl.uniform4f(U(sim, 'range'), RANGE.F[0], RANGE.F[1], RANGE.k[0], RANGE.k[1]);
+    gl.uniform3f(U(sim, 'brush'), brush ? brush[0] : 0, brush ? brush[1] : 0, brush ? 0.02 : 0);
+    for (let i = 0; i < n; i++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets[1 - cur].fbo);
+      gl.bindTexture(gl.TEXTURE_2D, targets[cur].tex);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cur = 1 - cur;
+    }
+  }
+  function frame() {
+    if (running || brush) step(running ? p.speed : 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(show);
+    gl.bindTexture(gl.TEXTURE_2D, targets[cur].tex);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  }
+
+  // ---- 介面 ----
+  const fmtF = (v) => v.toFixed(4);
+  const at = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [M.clamp((e.clientX - r.left) / r.width, 0, 1), M.clamp(1 - (e.clientY - r.top) / r.height, 0, 1)];
+  };
+  const fkAt = ([x, y]) => ({ F: RANGE.F[0] + (RANGE.F[1] - RANGE.F[0]) * y, k: RANGE.k[0] + (RANGE.k[1] - RANGE.k[0]) * x });
+  // 滑桿的格線是 0.0005，從地圖點進來的值要對齊
+  const snap = (v) => Math.round(v / 0.0005) * 0.0005;
+
+  function refresh() {
+    sl.sync();
+    chips.mark((it) => mode === 1 && Math.abs(p.F - it.values.F) < 1e-6 && Math.abs(p.k - it.values.k) < 1e-6);
+    if (mode === 0) {
+      badge.innerHTML = '<b>參數地圖</b>橫軸 k · 縱軸 F';
+      pill.textContent = `F = ${RANGE.F[0]}–${RANGE.F[1]} · k = ${RANGE.k[0]}–${RANGE.k[1]}`;
+      hint.textContent = '每個位置用自己的 F、k 在跑 · 點任一處用那組參數鋪滿整張畫布';
+      ylab.textContent = `F ${RANGE.F[0]} → ${RANGE.F[1]}`;
+      xlab.textContent = `k ${RANGE.k[0]} → ${RANGE.k[1]}`;
+    } else {
+      badge.innerHTML = '<b>單一檢視</b>整張畫布同一組參數';
+      pill.textContent = `F=${fmtF(p.F)} · k=${fmtF(p.k)}`;
+      hint.textContent = '在畫布上拖曳可以塗上新的 V · 模擬進行中也能調 F、k';
+      ylab.textContent = xlab.textContent = '';
+    }
+  }
+  function setMode(m, restart) {
+    const changed = m !== mode;
+    mode = m;
+    page.setTab(m);
+    if (changed || restart) seed(m === 0);
+    refresh();
+  }
+  page.onTab = (m) => setMode(m, false);
+
+  let moved = false;
+  canvas.addEventListener('pointerdown', (e) => {
+    moved = false;
+    if (mode === 1) { brush = at(e); canvas.setPointerCapture(e.pointerId); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    moved = true;
+    if (mode === 0) {
+      const v = fkAt(at(e));
+      pill.textContent = `F=${fmtF(v.F)} · k=${fmtF(v.k)}`;
+    } else if (brush) brush = at(e);
+  });
+  canvas.addEventListener('pointerleave', () => { if (mode === 0) refresh(); });
+  const release = () => { brush = null; };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('click', (e) => {
+    if (mode !== 0) return;
+    const v = fkAt(at(e));
+    p.F = snap(v.F); p.k = snap(v.k);
+    setMode(1, true);
+  });
+  reseed.addEventListener('click', () => seed(mode === 0));
+  pause.addEventListener('click', () => { running = !running; pause.textContent = running ? '暫停' : '繼續'; });
+
+  seed(true);
+  page.setTab(0);
+  refresh();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

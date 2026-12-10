@@ -1,0 +1,1 @@
+{"success":true,"data":{"providers":[{"id":"ollama","name":"Ollama (Local)","models":["gemma4:latest"],"available":true}]}}

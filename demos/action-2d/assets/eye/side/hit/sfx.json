@@ -1,0 +1,11 @@
+{
+ "file": "sfx.mp3",
+ "duration": 2.333,
+ "loop": false,
+ "peakSec": 0.613,
+ "peakRatio": 0.263,
+ "sourcePeakDb": -4.1,
+ "bedDb": -120.9,
+ "music": 0.287,
+ "strictGate": true
+}

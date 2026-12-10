@@ -1,0 +1,23 @@
+{
+ "char": "mira",
+ "view": "side",
+ "action": "walk",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 184,
+ "frameH": 248,
+ "cols": 8,
+ "frames": 14,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 92,
+  "y": 231
+ },
+ "bbox": {
+  "x": 30,
+  "y": 8,
+  "w": 143,
+  "h": 226
+ }
+}

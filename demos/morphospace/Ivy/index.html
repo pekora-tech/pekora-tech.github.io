@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藤蔓｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// 爬藤生成：Thomas Luft (2006) 的 Ivy Generator 的平面版。
+// 每個生長點每一步決定往哪走：延續原方向 + 隨機擾動 + 向上（向光）。
+// 在石頭上就貼著爬；走到石頭邊緣時，附著力決定它轉回去還是探出去。一懸空，重力讓它下垂，懸空越久捲得越緊，
+// 懸空超過一定長度就停止生長；垂下來又碰到石頭就重新貼上去。沿路交錯長葉子，偶爾開花、分枝。
+// 這裡的石頭是一座正面看的拱門：石面上可以到處爬，拱門的洞與外面都是空氣。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const DS = 0.012, UP = Math.PI / 2, DOWN = -Math.PI / 2;
+
+  function rng(a) {
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // 到石頭的距離（石頭裡面是負的）：兩根柱子加上半圓拱
+  function sdBox(x, y, cx, cy, hx, hy) {
+    const dx = Math.abs(x - cx) - hx, dy = Math.abs(y - cy) - hy;
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
+  }
+  function dist(x, y) {
+    let d = Math.min(sdBox(x, y, -0.61, -0.35, 0.11, 0.55), sdBox(x, y, 0.61, -0.35, 0.11, 0.55));
+    if (y >= 0.2) d = Math.min(d, Math.abs(Math.hypot(x, y - 0.2) - 0.61) - 0.11);
+    return d;
+  }
+  // 把角度 a 往目標 t 轉一點（k 是比例）
+  const steer = (a, t, k) => a + Math.atan2(Math.sin(t - a), Math.cos(t - a)) * k;
+
+  function start(slot, p, cell) {
+    slot.rnd = rng(3 + slot.epoch * 7);
+    slot.tips = [[-0.65, UP + 0.1], [0.6, UP - 0.1], [-0.56, UP]].map(([x, ang]) => tip(slot, x, -0.9, ang, 0, 0));
+    slot.segs = 0;
+    slot.maxSegs = cell ? 2600 : 6500;
+    slot.tick = 0;
+  }
+  function tip(slot, x, y, ang, depth, float) {
+    const r = slot.rnd;
+    // 主莖活得久，才爬得到拱頂；分枝一級比一級短
+    const life = depth ? 170 * (0.5 + r()) * Math.pow(0.8, depth - 1) : 400 * (0.85 + 0.3 * r());
+    return { x, y, ang, depth, float, age: 0, life, side: r() < 0.5 ? 1 : -1, leaf: 2 + ((r() * 5) | 0), flip: 1 };
+  }
+
+  // 走一步；draw 是把新長出來的東西畫到畫布上的幾個函式
+  function tick(slot, p, draw) {
+    const rnd = slot.rnd, born = [];
+    for (const t of slot.tips) {
+      const d = dist(t.x, t.y);
+      if (d <= 0) {
+        t.float = 0;
+        t.ang += (rnd() - 0.5) * (t.depth ? 0.5 : 0.36);
+        // 向光：柱子上往上，拱圈上沿著拱往拱頂走；分枝的向光性弱一些，才會四處蔓延
+        const phi = Math.atan2(t.y - 0.2, t.x);
+        const goal = t.y < 0.2 ? UP : phi + (t.x > 0 ? UP : -UP);
+        t.ang = steer(t.ang, goal, p.up * (t.depth ? 0.03 : 0.1));
+        // 走到石頭邊緣：附著力決定是轉回石頭上，還是探出去變成懸空的枝條
+        if (dist(t.x + Math.cos(t.ang) * DS, t.y + Math.sin(t.ang) * DS) > 0 && rnd() < p.stick) {
+          const gx = dist(t.x + 0.01, t.y) - dist(t.x - 0.01, t.y), gy = dist(t.x, t.y + 0.01) - dist(t.x, t.y - 0.01);
+          t.ang = Math.atan2(-gy, -gx) + (rnd() - 0.5) * 1.6;
+        }
+      } else {
+        t.float += DS;
+        const f = t.float / p.hang;
+        t.ang += (rnd() - 0.5) * 0.15;
+        t.ang = steer(t.ang, DOWN, 0.15 * (0.4 + f));
+        t.ang += t.side * p.curl * f * f * 0.35;
+        if (t.float > p.hang) t.dead = true;
+      }
+      const nx = t.x + Math.cos(t.ang) * DS, ny = t.y + Math.sin(t.ang) * DS;
+      draw.stem(t.x, t.y, nx, ny, t.depth);
+      t.x = nx; t.y = ny; t.age++; slot.segs++;
+      if (t.age > t.life || ny < -0.92 || ny > 1.02 || Math.abs(nx) > 1.25) t.dead = true;
+      // 葉子左右交錯；懸空的葉子會垂下來一點
+      if (--t.leaf <= 0) {
+        t.leaf = 3 + ((rnd() * 4) | 0);
+        t.flip = -t.flip;
+        const la = steer(t.ang + t.flip * (0.7 + rnd() * 0.5), DOWN, d > 0 ? 0.35 : 0.08);
+        if (rnd() < p.flower) draw.flower(nx, ny, rnd());
+        else draw.leaf(nx, ny, la, p.leaf * (0.6 + 0.6 * rnd()), rnd());
+      }
+      if (t.depth < 5 && slot.tips.length + born.length < 70 && rnd() < p.branch * Math.pow(0.75, t.depth)) {
+        born.push(tip(slot, nx, ny, t.ang + (rnd() < 0.5 ? 1 : -1) * (0.5 + rnd() * 0.6), t.depth + 1, t.float));
+      }
+      if (t.dead && d > 0) draw.leaf(nx, ny, t.ang, p.leaf * 0.7, rnd());
+    }
+    slot.tips = slot.tips.filter((t) => !t.dead).concat(born);
+    if (slot.segs >= slot.maxSegs) slot.tips = [];
+    slot.tick++;
+  }
+
+  function painter(g, w, h, cell, dark) {
+    const s = Math.min(w, h) * 0.48, X = (x) => w / 2 + x * s, Y = (y) => h / 2 + 0.03 * s - y * s;
+    g.lineCap = 'round';
+    return {
+      s, X, Y,
+      stem(x0, y0, x1, y1, depth) {
+        g.strokeStyle = dark ? `hsl(${78 + depth * 6},30%,${34 + depth * 4}%)` : `hsl(${70 + depth * 6},34%,${26 + depth * 3}%)`;
+        g.lineWidth = Math.max(cell ? 0.7 : 1, s * 0.011 * Math.pow(0.78, depth));
+        g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke();
+      },
+      leaf(x, y, ang, size, v) {
+        const L = Math.max(cell ? 3 : 5, s * 0.045 * size), W = L * 0.42, px = X(x), py = Y(y);
+        const cx = Math.cos(ang), cy = -Math.sin(ang), nx = -cy, ny = cx;
+        g.fillStyle = `hsl(${96 + v * 44},${dark ? 44 : 50}%,${(dark ? 30 : 26) + v * 16}%)`;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.quadraticCurveTo(px + cx * L * 0.45 + nx * W, py + cy * L * 0.45 + ny * W, px + cx * L, py + cy * L);
+        g.quadraticCurveTo(px + cx * L * 0.45 - nx * W, py + cy * L * 0.45 - ny * W, px, py);
+        g.fill();
+      },
+      flower(x, y, v) {
+        const r = Math.max(cell ? 1.3 : 2.2, s * 0.011), px = X(x), py = Y(y), hue = 255 + v * 60;
+        g.fillStyle = `hsla(${hue},80%,${dark ? 78 : 62}%,0.22)`;
+        g.beginPath(); g.arc(px, py, r * 2.6, 0, Math.PI * 2); g.fill();
+        g.fillStyle = `hsl(${hue},85%,${dark ? 90 : 80}%)`;
+        g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
+      },
+    };
+  }
+
+  function stone(ctx, w, h, P, dark) {
+    const { s, X, Y } = P;
+    ctx.beginPath();
+    ctx.moveTo(X(-0.72), Y(-0.9));
+    ctx.lineTo(X(-0.72), Y(0.2));
+    ctx.arc(X(0), Y(0.2), 0.72 * s, Math.PI, 0, false);
+    ctx.lineTo(X(0.72), Y(-0.9));
+    ctx.lineTo(X(0.5), Y(-0.9));
+    ctx.lineTo(X(0.5), Y(0.2));
+    ctx.arc(X(0), Y(0.2), 0.5 * s, 0, Math.PI, true);
+    ctx.lineTo(X(-0.5), Y(-0.9));
+    ctx.closePath();
+    ctx.fillStyle = dark ? '#33373f' : '#d6d0c2';
+    ctx.fill();
+    ctx.strokeStyle = dark ? '#474c56' : '#bdb6a6';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(-1.15), Y(-0.9)); ctx.lineTo(X(1.15), Y(-0.9)); ctx.stroke();
+  }
+
+  function draw(ctx, w, h, p, view) {
+    const slot = view.slot, dark = view.colors.dark;
+    const key = [p.stick, p.curl, p.branch, p.hang, p.up, p.leaf, p.flower, view.epoch].join(',');
+    const size = [w, h, view.dpr, dark].join(',');
+    const fresh = slot.key !== key;
+    if (fresh || slot.size !== size) {
+      // 參數變了就從頭長；只是畫布大小或深淺色變了，就用同一顆種子重長到目前的進度
+      const upto = fresh ? 0 : slot.tick;
+      slot.key = key; slot.size = size; slot.epoch = view.epoch;
+      slot.off = slot.off || document.createElement('canvas');
+      slot.off.width = Math.round(w * view.dpr); slot.off.height = Math.round(h * view.dpr);
+      slot.g = slot.off.getContext('2d');
+      slot.g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      slot.P = painter(slot.g, w, h, view.cell, dark);
+      start(slot, p, view.cell);
+      while (slot.tick < upto && slot.tips.length) tick(slot, p, slot.P);
+    }
+    for (let i = 0; i < 2 && slot.tips.length; i++) tick(slot, p, slot.P);
+    stone(ctx, w, h, slot.P, dark);
+    ctx.drawImage(slot.off, 0, 0, w, h);
+  }
+
+  M.app({
+    title: '藤蔓',
+    subtitle: '遊戲場景裡爬滿石拱門的藤蔓是這樣長的：每個生長點一步一步走，在石頭上貼著往上爬，探出石頭就下垂、捲起來。附著力與捲曲兩個數字，從貼牆的常春藤排到垂簾與捲鬚',
+    live: true,
+    params: [
+      { key: 'stick', sym: '附著', label: '附著力', min: 0, max: 1, step: 0.01, value: 0.9, hint: '走到石頭邊緣時轉回去的機率；1 → 永遠貼著，0 → 一到邊緣就垂下去' },
+      { key: 'curl', sym: '捲曲', label: '捲曲', min: 0, max: 1, step: 0.05, value: 0.5, hint: '懸空越久捲得越緊；0 → 直直垂下' },
+      { key: 'branch', sym: '分枝', label: '分枝機率', min: 0, max: 0.12, step: 0.005, value: 0.04, hint: '每走一步分出新枝的機率' },
+      { key: 'hang', sym: '懸垂', label: '懸垂長度', min: 0.05, max: 0.8, step: 0.01, value: 0.45, hint: '懸空能長多長才停' },
+      { key: 'up', sym: '向上', label: '向上生長', min: 0, max: 1, step: 0.05, value: 0.6, hint: '在石頭上往上爬的傾向（向光）' },
+      { key: 'leaf', sym: '葉', label: '葉子大小', min: 0.3, max: 1.6, step: 0.05, value: 1, hint: '' },
+      { key: 'flower', sym: '花', label: '開花機率', min: 0, max: 0.4, step: 0.01, value: 0.08, hint: '該長葉子的地方改開一朵會發光的小花' },
+    ],
+    matrix: { x: { key: 'stick', values: [1, 0.95, 0.85, 0.6, 0] }, y: { key: 'curl', values: [0, 0.25, 0.5, 0.75, 1] } },
+    presets: [
+      { name: '精靈拱門', values: { stick: 0.9, curl: 0.7, branch: 0.045, hang: 0.4, up: 0.6, leaf: 1, flower: 0.12 } },
+      { name: '老牆常春藤', values: { stick: 1, curl: 0.2, branch: 0.09, hang: 0.12, up: 0.5, leaf: 1.2, flower: 0 } },
+      { name: '垂簾', values: { stick: 0.8, curl: 0, branch: 0.06, hang: 0.8, up: 0.8, leaf: 0.9, flower: 0.03 } },
+      { name: '捲鬚', values: { stick: 0.85, curl: 1, branch: 0.04, hang: 0.55, up: 0.7, leaf: 0.6, flower: 0.05 } },
+      { name: '花藤', values: { stick: 0.9, curl: 0.5, branch: 0.06, hang: 0.45, up: 0.6, leaf: 0.8, flower: 0.35 } },
+    ],
+    describe(p) {
+      const cling = p.stick >= 0.99 ? '完全貼著石頭爬' : p.stick <= 0.3 ? '一到邊緣就垂下去，爬不高' : '貼著爬，不時探出枝條垂下來';
+      const ends = p.curl >= 0.6 ? '末端捲成螺旋' : p.curl <= 0.2 ? '末端直直垂下' : '末端微微捲起';
+      return `${cling}，${ends}`;
+    },
+    hint: (mode, text) => (mode === 0 ? '每一格都從同樣的三個根開始長 · 點任一格放大重長' : '調整滑桿會從根部重新長起'),
+    note: '這是 Luft 的 Ivy Generator 的平面簡化版：原版在 3D 模型表面上生長，再沿著莖鋪上葉片的貼圖。捲曲那一項是這裡另外加的。',
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

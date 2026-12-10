@@ -1,0 +1,21 @@
+{
+  "models": [
+    {
+      "name": "內建：瀏覽器訓練 8000 張・12 回",
+      "inputW": 96,
+      "inputH": 64,
+      "params": 84733,
+      "sizeKb": 82.7470703125,
+      "samples": 8000,
+      "epochs": 12,
+      "accKettle": 0.98625,
+      "accCup": 0.96625,
+      "errKettleCm": 0.38879338431449284,
+      "errCupCm": 0.6154567024866493,
+      "trainSeconds": 245.838,
+      "isActive": false,
+      "createdAt": "2026-12-10 00:59:46",
+      "id": "builtin-1"
+    }
+  ]
+}

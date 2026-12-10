@@ -1,0 +1,45 @@
+{
+ "source": "assets/mira/side/voice_set1/clip_s901_turbo.mp4",
+ "lines": {
+  "attack": {
+   "file": "attack.mp3",
+   "duration": 0.352,
+   "start": 0.479,
+   "dur": 0.257,
+   "peakDb": -0.2,
+   "pitchHz": 474
+  },
+  "attack2": {
+   "file": "attack2.mp3",
+   "duration": 0.325,
+   "start": 1.388,
+   "dur": 0.23,
+   "peakDb": 0.0,
+   "pitchHz": 405
+  },
+  "ultimate": {
+   "file": "ultimate.mp3",
+   "duration": 0.704,
+   "start": 2.025,
+   "dur": 0.609,
+   "peakDb": -0.7,
+   "pitchHz": null
+  },
+  "hurt": {
+   "file": "hurt.mp3",
+   "duration": 0.39,
+   "start": 2.951,
+   "dur": 0.295,
+   "peakDb": -5.0,
+   "pitchHz": 464
+  },
+  "death": {
+   "file": "death.mp3",
+   "duration": 0.598,
+   "start": 4.622,
+   "dur": 0.503,
+   "peakDb": -3.3,
+   "pitchHz": 394
+  }
+ }
+}

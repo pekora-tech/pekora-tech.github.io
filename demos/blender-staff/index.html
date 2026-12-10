@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noai, noimageai" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>奇幻精靈風法杖 · AI 管造型，程式管尺寸</title>
+  <style>
+    :root { --paper:#efe9df; --print:#f8f5ef; --ink:#1c1a17; --ink-2:#5d574e; --shu:#c4472f; }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { background: var(--paper); color: var(--ink); font-family: "Noto Sans TC", system-ui, sans-serif; }
+    main { max-width: 1080px; margin: 0 auto; padding: 4vh 4vw 6vh; display: grid; gap: 28px; }
+    .stage { position: relative; background: #1f1f22; border: 1.5px solid var(--ink); border-radius: 2px; display: grid; place-items: center; }
+    video { display: block; width: min(100%, 620px); aspect-ratio: 1; }
+    .toggle { position: absolute; right: 10px; bottom: 10px; font: 12px/1 ui-monospace, monospace; letter-spacing: .08em; color: #efe9df; background: rgba(0,0,0,.35); border: 1px solid rgba(239,233,223,.4); border-radius: 2px; padding: 8px 10px; cursor: pointer; }
+    .toggle:focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; }
+    .credit { position: absolute; left: 12px; bottom: 10px; font: 10px/1.4 ui-monospace, monospace; letter-spacing: .06em; color: rgba(239,233,223,.55); }
+    figure { background: var(--print); padding: 14px; border-radius: 2px; box-shadow: 0 6px 14px -8px rgba(60,45,30,.35); }
+    figure img { display: block; width: 100%; height: auto; }
+    figcaption { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: 10px; font: 12px/1.5 ui-monospace, monospace; letter-spacing: .06em; color: var(--ink-2); }
+    figcaption b { display: block; color: var(--ink); font-family: "Noto Serif TC", serif; font-size: 15px; letter-spacing: .04em; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="stage" aria-label="法杖轉台影片">
+      <video id="v" src="staff-turntable.webm" poster="staff-poster.webp" muted loop playsinline autoplay preload="metadata" aria-label="法杖杖頭在正面左右各約 55 度之間來回轉動"></video>
+      <button id="t" class="toggle" type="button">暫停</button>
+      <span class="credit">© pekora-tech · Blender（Cycles）渲染</span>
+    </section>
+    <figure>
+      <img src="staff-steps.webp" width="1800" height="596" alt="同一把法杖的三個階段：AI 畫的概念圖、AI 從圖轉成的灰模、Blender 做完的成品" />
+      <figcaption>
+        <span><b>概念圖</b>AI 畫</span>
+        <span><b>灰模</b>AI 從圖轉 3D</span>
+        <span><b>成品</b>Blender 腳本</span>
+      </figcaption>
+    </figure>
+  </main>
+  <script>
+    // 和主站一致：預設自動播放（不跟隨系統的減少動態），按鈕切換播放與暫停
+    const v = document.getElementById("v"), t = document.getElementById("t")
+    const sync = () => (t.textContent = v.paused ? "播放" : "暫停")
+    t.addEventListener("click", () => (v.paused ? v.play() : v.pause()))
+    v.addEventListener("play", sync); v.addEventListener("pause", sync); sync()
+  </script>
+</body>
+</html>

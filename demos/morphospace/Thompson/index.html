@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thompson 座標變形｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// D'Arcy Thompson《On Growth and Form》(1917) 的座標變形：
+// 把一條魚畫在方格紙上，再把方格紙拉長、剪切、彎曲，就得到另一種魚的輪廓。
+// 這裡的魚是示意用的程序化輪廓，不是特定物種的量測資料。
+(function () {
+  'use strict';
+  const M = Morpho;
+
+  // ---- 原型魚（頭朝左，x ∈ [−1, 1]）----
+  const X0 = -0.95, X1 = 0.62;
+  const half = (t) => 0.4 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.85) * (1 - 0.5 * t) + 0.05 * t;
+  const bx = (t) => X0 + (X1 - X0) * t;
+  const range = (a, b, n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(a + ((b - a) * i) / n));
+  // 把折線每一段再細分，變形後才會跟著彎
+  const dense = (pts, n = 8) => pts.flatMap((a, i) => (i === pts.length - 1 ? [a] : range(0, 1, n, (t) => [a[0] + (pts[i + 1][0] - a[0]) * t, a[1] + (pts[i + 1][1] - a[1]) * t]).slice(0, n)));
+  const circle = (cx, cy, rx, ry, tilt = 0) => range(0, Math.PI * 2, 28, (a) => {
+    const x = rx * Math.cos(a), y = ry * Math.sin(a);
+    return [cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)];
+  });
+  const fin = (t0, t1, height, sign) => [
+    ...range(0, 1, 24, (s) => { const t = t0 + (t1 - t0) * s; return [bx(t), sign * (half(t) + height * Math.pow(Math.sin(Math.PI * s), 0.7) * (1 - 0.35 * s))]; }),
+    ...range(1, 0, 24, (s) => { const t = t0 + (t1 - t0) * s; return [bx(t), sign * half(t) * 0.9]; }),
+  ];
+  const FISH = {
+    fins: [
+      dense([[0.6, 0.05], [0.98, 0.34], [0.86, 0], [0.98, -0.34], [0.6, -0.05]]), // 尾鰭
+      fin(0.3, 0.8, 0.17, 1), // 背鰭
+      fin(0.52, 0.82, 0.13, -1), // 臀鰭
+    ],
+    body: [...range(0, 1, 60, (t) => [bx(t), half(t)]), ...range(1, 0, 60, (t) => [bx(t), -half(t) * 0.92])],
+    marks: [
+      range(-1.2, 1.2, 16, (a) => [-0.56 + 0.06 * Math.cos(a), 0.24 * Math.sin(a)]), // 鰓蓋
+      dense([[-0.95, 0], [-0.86, -0.025]], 4), // 嘴
+    ],
+    pectoral: circle(-0.4, -0.06, 0.13, 0.055, -0.45),
+    eye: circle(-0.72, 0.1, 0.06, 0.06),
+    pupil: circle(-0.72, 0.1, 0.028, 0.028),
+  };
+  const GRID = [
+    ...range(-1, 1, 10, (x) => range(-0.6, 0.6, 24, (y) => [x, y])),
+    ...range(-0.6, 0.6, 6, (y) => range(-1, 1, 40, (x) => [x, y])),
+  ];
+
+  function draw(ctx, w, h, p, view) {
+    // 變形：縱向拉伸 → 後段放大（或縮小）→ 彎曲 → 剪切
+    const T = ([x, y]) => {
+      const yy = y * p.stretch * Math.exp(p.taper * x) + p.bend * (x * x - 0.33);
+      return [x + p.shear * yy, yy];
+    };
+    const grid = GRID.map((l) => l.map(T));
+    let lo = [1e9, 1e9], hi = [-1e9, -1e9];
+    for (const l of grid) for (const q of l) for (let i = 0; i < 2; i++) { lo[i] = Math.min(lo[i], q[i]); hi[i] = Math.max(hi[i], q[i]); }
+    const pad = view.cell ? 5 : 24;
+    const s = Math.min((w - 2 * pad) / (hi[0] - lo[0]), (h - 2 * pad) / (hi[1] - lo[1]));
+    const cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2;
+    const path = (pts, close) => {
+      ctx.beginPath();
+      pts.forEach((q, i) => {
+        const X = w / 2 + (q[0] - cx) * s, Y = h / 2 - (q[1] - cy) * s;
+        if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
+      });
+      if (close) ctx.closePath();
+    };
+    const c = view.colors;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = view.cell ? 0.6 : 1;
+    for (const l of grid) { path(l); ctx.stroke(); }
+
+    const ink = c.fg, body = c.dark ? '#b79a6c' : '#d8bd8c', finCol = c.dark ? '#8a7350' : '#c2a877';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = view.cell ? 0.8 : 1.6;
+    for (const f of FISH.fins) { path(f.map(T), true); ctx.fillStyle = finCol; ctx.fill(); ctx.stroke(); }
+    path(FISH.body.map(T), true); ctx.fillStyle = body; ctx.fill(); ctx.stroke();
+    path(FISH.pectoral.map(T), true); ctx.fillStyle = finCol; ctx.fill(); ctx.stroke();
+    for (const m of FISH.marks) { path(m.map(T)); ctx.stroke(); }
+    path(FISH.eye.map(T), true); ctx.fillStyle = '#f4efe2'; ctx.fill(); ctx.stroke();
+    path(FISH.pupil.map(T), true); ctx.fillStyle = '#16140f'; ctx.fill();
+  }
+
+  M.app({
+    title: 'Thompson 座標變形',
+    subtitle: '把魚畫在方格紙上，再拉伸、剪切、彎曲這張紙。D\'Arcy Thompson 在 1917 年用這個辦法說明：近緣物種的外形差異，常常只是同一張座標網格的簡單變形',
+    params: [
+      { key: 'taper', sym: 'k', label: '<i>k</i> 前後放大梯度', min: -1.2, max: 1.2, step: 0.05, value: 0, hint: '正值尾段變高（翻車魚方向）；負值頭大尾細' },
+      { key: 'shear', sym: 'γ', label: '<i>γ</i> 剪切', min: -0.8, max: 0.8, step: 0.02, value: 0, hint: '方格變成平行四邊形（Thompson 的斧頭魚例子）' },
+      { key: 'stretch', sym: 'a', label: '<i>a</i> 縱向拉伸', min: 0.5, max: 2.6, step: 0.05, value: 1, hint: '體高 ÷ 體長的倍率' },
+      { key: 'bend', sym: 'b', label: '<i>b</i> 彎曲', min: -0.6, max: 0.6, step: 0.02, value: 0, hint: '橫線變成拋物線，背脊拱起或下凹' },
+    ],
+    matrix: { x: { key: 'taper', values: [-1, -0.5, 0, 0.5, 1] }, y: { key: 'shear', values: [-0.6, -0.3, 0, 0.3, 0.6] } },
+    presets: [
+      { name: '原型', values: { taper: 0, shear: 0, stretch: 1, bend: 0 } },
+      { name: '翻車魚型', values: { taper: 0.55, shear: 0, stretch: 1.9, bend: 0 } },
+      { name: '斧頭魚型', values: { taper: -0.35, shear: 0.46, stretch: 1.5, bend: 0 } },
+      { name: '神仙魚型', values: { taper: 0.1, shear: 0, stretch: 2.3, bend: 0.12 } },
+      { name: '鰻型', values: { taper: -0.2, shear: 0, stretch: 0.5, bend: 0 } },
+      { name: '拱背型', values: { taper: 0, shear: 0, stretch: 1.1, bend: -0.4 } },
+    ],
+    describe(p) {
+      const parts = [];
+      if (Math.abs(p.stretch - 1) > 0.08) parts.push(p.stretch > 1 ? '體高增加' : '體型拉長');
+      if (Math.abs(p.taper) > 0.08) parts.push(p.taper > 0 ? '尾段放大' : '頭段放大');
+      if (Math.abs(p.shear) > 0.04) parts.push('斜向剪切');
+      if (Math.abs(p.bend) > 0.04) parts.push(p.bend < 0 ? '背脊拱起' : '背脊下凹');
+      return parts.length ? parts.join('、') : '原型：方格未變形';
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>北海道農家 · PlayCanvas</title>
+    <link rel="icon" href="data:," />
+    <style>html,body{background:#a9c4e2;height:100%;margin:0;font-family:Segoe UI,Noto Sans TC,Microsoft JhengHei,sans-serif;overflow:hidden}#app{touch-action:none;outline:none;width:100%;height:100%;display:block;position:fixed;inset:0}#badge{color:#fff;pointer-events:none;-webkit-user-select:none;user-select:none;background:#121418d1;border-left:4px solid #a5352a;border-radius:4px;padding:12px 22px 14px 18px;position:fixed;bottom:52px;left:44px}#badge .k{letter-spacing:1.5px;color:#e0a08a;font-size:12px;font-weight:700}#badge .t{margin-top:4px;font-size:26px;font-weight:600}#panel{color:#e8ecef;-webkit-user-select:none;user-select:none;background:#1214189e;border-radius:6px;width:286px;padding:10px 12px;font-size:12px;line-height:1.65;position:fixed;top:14px;right:14px}#panel .row{justify-content:space-between;align-items:center;gap:8px;display:flex}#panel .sep{color:#b9c2c9;border-top:1px solid #ffffff26;margin:6px 0 2px;padding-top:4px;font-size:11px}#panel input[type=range]{width:118px}#panel select,#panel button{font:inherit;color:#e8ecef;cursor:pointer;background:#ffffff1f;border:1px solid #ffffff40;border-radius:3px;padding:1px 6px}#panel .cams{gap:4px;display:flex}#panel .help{color:#b9c2c9;margin-top:6px;font-size:11px}#panel i{color:#b9c2c9;font-style:normal}#panel.hidden .body{display:none}#loading{color:#2b3238;letter-spacing:1px;background:linear-gradient(#9fc2ea,#eef0f2 55%,#6d7a5c);justify-content:center;align-items:center;font-size:16px;transition:opacity .8s;display:flex;position:fixed;inset:0}#loading.done{opacity:0;pointer-events:none}#error{color:#ffb4a8;white-space:pre-wrap;background:#1b1d21;padding:40px;font-family:Consolas,monospace;display:none;position:fixed;inset:0;overflow:auto}</style>
+  <script type="module" crossorigin src="./assets/index-D1Nlssvc.js"></script>
+</head>
+<body>
+    <canvas id="app" tabindex="0"></canvas>
+
+    <div id="badge">
+        <div class="k">PLAYCANVAS ENGINE</div>
+        <div class="t" id="badge-device">Powered by WebGPU</div>
+    </div>
+
+    <div id="panel">
+        <div class="row"><b>北海道農家</b><button id="btn-panel" title="收合 (H)">–</button></div>
+        <div class="body">
+            <div class="row"><span>FPS</span><span id="stat-fps">-</span></div>
+            <div class="row"><span>建築</span><span id="stat-buildings">-</span></div>
+            <div class="row"><span>三角形</span><span id="stat-tris">-</span></div>
+            <div class="row"><span>燈具</span><span id="stat-lamps">-</span></div>
+            <div class="row"><span>產生幾何＋預烘 AO</span><span id="stat-build">-</span></div>
+            <div class="sep">鏡頭</div>
+            <div class="row"><span>對象</span><select id="target-building"></select></div>
+            <div class="row"><span class="cams">
+                <button id="cam-near" title="1">近看</button>
+                <button id="cam-house" title="2">建築</button>
+                <button id="cam-yard" title="3">前庭</button>
+                <button id="cam-inside" title="4">室內</button>
+            </span></div>
+            <div class="row"><span>自動環繞</span><input id="auto" type="checkbox"></div>
+            <div class="row"><span>景深</span><input id="dof" type="checkbox"></div>
+            <div class="sep">環境、季節與時間</div>
+            <div class="row"><span>季節模式</span>
+                <select id="season">
+                    <option value="spring">春 (Spring)</option>
+                    <option value="summer" selected>夏 (Summer)</option>
+                    <option value="autumn">秋 (Autumn)</option>
+                    <option value="winter">冬 (Winter)</option>
+                </select>
+            </div>
+            <div class="row"><span>時間時段</span>
+                <select id="time-of-day">
+                    <option value="dawn">清晨 (Dawn)</option>
+                    <option value="noon" selected>中午 (Noon)</option>
+                    <option value="dusk">傍晚 (Dusk)</option>
+                    <option value="midnight">深夜 (Midnight)</option>
+                </select>
+            </div>
+            <div class="row"><span>燈光開關</span><input id="f-lamps" type="checkbox"></div>
+            <div class="sep">細節開關（比較用）</div>
+            <div class="row"><span>材質細節</span><input id="f-detail" type="checkbox" checked></div>
+            <div class="row"><span>預烘 AO</span><input id="f-ao" type="checkbox" checked></div>
+            <div class="row"><span>陰影</span><input id="f-shadow" type="checkbox" checked></div>
+            <div class="row"><span>LOD 著色</span><input id="f-lod" type="checkbox"></div>
+            <div class="sep">效能</div>
+            <div class="row"><span>品質</span>
+                <select id="quality">
+                    <option value="low">低</option>
+                    <option value="medium">中</option>
+                    <option value="high">高</option>
+                    <option value="ultra">極高</option>
+                </select>
+            </div>
+            <div class="row"><span>繪圖 API</span>
+                <select id="device">
+                    <option value="webgpu">WebGPU</option>
+                    <option value="webgl2">WebGL2</option>
+                </select>
+            </div>
+            <div class="help">
+                拖曳旋轉、右鍵或 Shift+拖曳平移、滾輪縮放<br>
+                1 近看 · 2 建築 · 3 前庭 · 4 室內 · T 切換時段 · L 開關燈具 · H 收合面板
+            </div>
+        </div>
+    </div>
+
+    <div id="loading">正在搭建小屋…</div>
+    <div id="error"></div>
+
+</body>
+</html>

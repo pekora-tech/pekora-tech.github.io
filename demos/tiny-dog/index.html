@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+  <meta name="robots" content="noai, noimageai" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>迷你狗狗：215 KB 的模型，聽得懂幾種話</title>
+    <meta name="description" content="一顆 215 KB 的文字分類器加上部件式水彩柴犬：聽不懂的話，做一次給牠看就學會。全部在瀏覽器裡跑。" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./src/embed.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>迷你狗狗</h1>
+        <p>牠只聽得懂幾種話。聽不懂的，做一次給牠看。</p>
+      </header>
+
+      <section class="stage" aria-live="polite">
+        <div class="bubble" id="bubble"></div>
+        <div class="prop" id="prop"></div>
+        <div class="dog" id="dog" role="img" aria-label="狗狗"></div>
+      </section>
+
+      <form class="say" id="say" autocomplete="off">
+        <input id="text" type="text" maxlength="24" placeholder="跟牠說話，例如：洗澎澎" aria-label="跟狗狗說話" />
+        <button type="submit">說</button>
+      </form>
+      <div class="heard" id="heard" aria-hidden="true"></div>
+
+      <section class="teach" id="teach">
+        <p id="teach-label">直接做一件事</p>
+        <div class="chips" id="chips"></div>
+      </section>
+
+      <section class="dict">
+        <h2>牠學會的話</h2>
+        <ul id="dict"></ul>
+      </section>
+
+      <footer>
+        <div class="meters" id="meters"></div>
+        <div class="foot">
+          <button type="button" id="demo">看示範</button>
+          <span><span id="size"></span> · <span class="credit">© pekora-tech · 水彩由 Gemini 繪製</span></span>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

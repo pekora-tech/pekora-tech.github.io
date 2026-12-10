@@ -1,0 +1,23 @@
+{
+ "char": "eye",
+ "view": "side",
+ "action": "hit",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 304,
+ "frameH": 264,
+ "cols": 8,
+ "frames": 28,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 152,
+  "y": 234
+ },
+ "bbox": {
+  "x": 11,
+  "y": 8,
+  "w": 283,
+  "h": 240
+ }
+}

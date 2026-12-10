@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noai, noimageai" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spark Lab — 手刻迷你 GPT 與意圖觸發器</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+
+<nav class="rail" aria-label="學習站點">
+  <a class="brand" href="#top"><span class="bolt">⚡</span> Spark Lab</a>
+  <ol id="nav">
+    <li><a href="#s1"><b>01</b> 文字變數字</a></li>
+    <li><a href="#s2"><b>02</b> Embedding</a></li>
+    <li><a href="#s3"><b>03</b> Attention</a></li>
+    <li><a href="#s4"><b>04</b> 疊成 GPT</a></li>
+    <li><a href="#s5"><b>05</b> 訓練</a></li>
+    <li><a href="#s6"><b>06</b> 觸發器</a></li>
+    <li><a href="#s7"><b>07</b> 接下來</a></li>
+  </ol>
+  <dl class="status" aria-live="off">
+    <div><dt>模型參數</dt><dd id="st-params">–</dd></div>
+    <div><dt>已訓練</dt><dd id="st-steps">0 步</dd></div>
+    <div><dt>loss</dt><dd id="st-loss">–</dd></div>
+    <div><dt>觸發器準確率</dt><dd id="st-acc">未訓練</dd></div>
+  </dl>
+</nav>
+
+<main id="top">
+  <header class="hero">
+    <p class="eyebrow">spark-lab</p>
+    <h1>手刻一顆迷你 GPT，<br>再把它變成<em>意圖觸發器</em></h1>
+    <p class="lede">這一頁沒有 API、沒有框架。前向傳播、反向傳播、Adam 全部寫在 <code>gpt.js</code> 裡，直接在你的瀏覽器訓練。
+    模型只有幾萬個參數（GPT-2 是 1.24 億），所以每一個零件你都看得到、摸得到。</p>
+    <p class="lede">照順序走完七站：前四站看懂零件，第五站親手把它訓練起來，第六站把它變成像手部偵測那樣「常駐、只認幾件事」的觸發器。</p>
+  </header>
+
+  <!-- 01 -->
+  <section class="station" id="s1">
+    <header><span class="num">01</span><h2>文字先變成數字</h2></header>
+    <p>神經網路只會算數字。第一步是把文字切成一顆顆 <strong>token</strong>，每顆對應詞表裡的一個編號。</p>
+    <label class="field">試驗句子（改改看，後面三站會一起變）
+      <input class="probe" type="text" maxlength="32" spellcheck="false">
+    </label>
+    <div class="tokens" id="tok-chips"></div>
+    <p class="note" id="tok-note"></p>
+    <aside class="aside">
+      <b>這裡 vs. 真的 GPT</b>
+      這一頁用最簡單的切法：一個字一顆 token。GPT-2 用 BPE 把常見的字串合併成子詞，詞表 50,257 個；
+      正式版的規格書打算為程式碼訓練一份 8,192 的專屬 BPE。切法不同，但「文字 → 編號」這件事一樣。
+    </aside>
+  </section>
+
+  <!-- 02 -->
+  <section class="station" id="s2">
+    <header><span class="num">02</span><h2>編號變成向量：Embedding</h2></header>
+    <p>編號本身沒有意義（7 號不會比 3 號「大」）。所以每個編號去查一張表，換成一條 <span class="mono" id="emb-d">d</span> 維的向量；
+    這張表一開始是亂數，訓練會把它調成「意思相近的字，向量也相近」。位置也查另一張表，兩者相加，模型才知道誰在前誰在後。</p>
+    <div class="row">
+      <div class="seg" id="emb-mode" role="group" aria-label="顯示哪一張表">
+        <button data-v="tok">Token</button><button data-v="pos">位置</button><button data-v="sum" class="on">相加後</button>
+      </div>
+      <span class="shape" id="emb-shape"></span>
+    </div>
+    <canvas id="emb-cv" class="cv"></canvas>
+    <p class="legend"><i class="sw neg"></i>負 <i class="sw zero"></i>0 <i class="sw pos"></i>正　每一列是一顆 token，每一格是向量的一個維度。同一個字出現兩次，Token 那張圖的兩列會一模一樣。</p>
+  </section>
+
+  <!-- 03 -->
+  <section class="station" id="s3">
+    <header><span class="num">03</span><h2>讓字互相看：Self-Attention</h2></header>
+    <p>到目前為止每個字只知道自己。Attention 讓每個字回頭看前面的字，決定「誰對我重要」，再把重要的資訊拿過來。</p>
+    <div class="qkv">
+      <div><b>Query</b>我在找什麼</div>
+      <div><b>Key</b>我有什麼</div>
+      <div><b>Value</b>我能給什麼</div>
+    </div>
+    <p>每個字的 Q 去跟前面所有字的 K 做內積，分數經 softmax 變成加總為 1 的權重，再照權重把 V 加起來。
+    <strong>Multi-Head</strong> 就是同時跑好幾組 QKV，各看各的；<strong>Masked</strong> 是因為訓練目標是猜下一個字，所以不准偷看後面。</p>
+    <div class="row">
+      <span class="lbl">層</span><div class="seg" id="att-layer" role="group" aria-label="第幾層"></div>
+      <span class="lbl">Head</span><div class="seg" id="att-head" role="group" aria-label="哪個 head"></div>
+      <span class="badge" id="att-badge"></span>
+    </div>
+    <div class="att">
+      <div>
+        <p class="hint">點一個字，看它把注意力分給誰：</p>
+        <div class="tokens att-strip" id="att-strip"></div>
+        <p class="note" id="att-top"></p>
+      </div>
+      <figure>
+        <canvas id="att-cv" class="cv"></canvas>
+        <figcaption>完整的注意力矩陣：橫列是「誰在看」，直欄是「看誰」。右上角整片空白就是因果遮罩。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="station" id="s4">
+    <header><span class="num">04</span><h2>把零件疊成 GPT</h2></header>
+    <p>一個 Transformer Block = Attention + FeedForward，各自包一層 LayerNorm、Dropout 與 Shortcut。GPT-2 把這個 Block 疊 12 次，這一頁的模型疊 <span id="blk-l">2</span> 次。點任何零件看它在做什麼。</p>
+    <div class="arch">
+      <div class="stack" id="stack">
+        <button class="node io" data-k="ids">Token 編號</button>
+        <button class="node" data-k="tok">Token Embedding</button>
+        <button class="node" data-k="pos">＋ Position Embedding</button>
+        <button class="node thin" data-k="drop">Dropout</button>
+        <div class="blk">
+          <span class="times" id="blk-times">× 2 層</span>
+          <div class="res">
+            <button class="node thin" data-k="ln">LayerNorm 1</button>
+            <button class="node key" data-k="attn">Masked Multi-Head Attention</button>
+            <button class="node thin" data-k="drop">Dropout</button>
+            <button class="node plus" data-k="short">⊕ Shortcut</button>
+          </div>
+          <div class="res">
+            <button class="node thin" data-k="ln">LayerNorm 2</button>
+            <button class="node key" data-k="ff">FeedForward（Linear → GELU → Linear）</button>
+            <button class="node thin" data-k="drop">Dropout</button>
+            <button class="node plus" data-k="short">⊕ Shortcut</button>
+          </div>
+        </div>
+        <button class="node thin" data-k="lnf">Final LayerNorm</button>
+        <button class="node" data-k="head">輸出頭 Linear</button>
+        <button class="node io" data-k="out">下一個字的機率／意圖</button>
+      </div>
+      <div class="explain" id="explain" aria-live="polite"></div>
+    </div>
+
+    <h3>參數量算算看</h3>
+    <p>貼文裡說的 1.63 億、權重共享後 1.24 億，就是下面這條公式。換成正式版的設定或這一頁的模型比比看。</p>
+    <div class="row">
+      <div class="seg" id="calc-preset" role="group" aria-label="預設組合">
+        <button data-v="gpt2" class="on">GPT-2 small</button><button data-v="spec">正式版 spark</button><button data-v="page">這一頁的模型</button>
+      </div>
+    </div>
+    <div class="calc">
+      <div class="calc-in">
+        <label>詞表大小 vocab<input type="number" id="c-vocab" min="2"></label>
+        <label>上下文長度 ctx<input type="number" id="c-ctx" min="1"></label>
+        <label>向量維度 d<input type="number" id="c-d" min="1"></label>
+        <label>層數 L<input type="number" id="c-l" min="1"></label>
+        <label class="check"><input type="checkbox" id="c-tie"> 權重共享（Weight Tying）</label>
+      </div>
+      <div class="calc-out">
+        <div class="total"><span id="c-total">–</span><small id="c-exact"></small></div>
+        <table id="c-rows"></table>
+        <p class="note" id="c-size"></p>
+      </div>
+    </div>
+    <aside class="aside" id="spec-note">
+      <b>順便發現：規格書的數字對不起來</b>
+      規格書寫 <code>spark_15m</code>「總參數量約 15M」，但 vocab 8,192 / d 256 / 4 層實際算出來是 <strong>約 748 萬</strong>（權重共享後 <strong>約 538 萬</strong>）。
+      這其實是好消息：INT8 量化後大約 5–7 MB，比規格書設定的 15 MB 目標還小。要嘛改名，要嘛把 d 或層數加大。
+    </aside>
+  </section>
+
+  <!-- 05 -->
+  <section class="station" id="s5">
+    <header><span class="num">05</span><h2>訓練：讓它學會說話</h2></header>
+    <p>訓練只有一招，重複幾百次：給它一段文字 → 讓它猜每個位置的<strong>下一個字</strong> → 猜錯多少就是 <strong>loss</strong> →
+    反向傳播算出每個參數該往哪邊調 → Adam 調一小步。語料是約 150 條符合你 commit 規範的假訊息。</p>
+    <div class="row controls">
+      <button class="btn primary" id="lm-go">開始訓練 600 步</button>
+      <button class="btn" id="lm-reset">重置</button>
+      <label class="inline">模型大小
+        <select id="lm-size">
+          <option value="small">小（d=32, 2 層）約 15 秒</option>
+          <option value="medium">中（d=64, 3 層）約 1 分鐘</option>
+        </select>
+      </label>
+    </div>
+    <div class="stats">
+      <div><span id="lm-step">0</span><small>步</small></div>
+      <div><span id="lm-loss">–</span><small>loss</small></div>
+      <div><span id="lm-speed">–</span><small>步／秒</small></div>
+    </div>
+    <canvas id="lm-cv" class="cv chart"></canvas>
+    <div class="samples">
+      <div><h4>訓練前它寫的</h4><ul id="lm-before"></ul></div>
+      <div><h4 id="lm-now-h">現在它寫的</h4><ul id="lm-now"></ul></div>
+    </div>
+    <p class="note">訓練中可以捲回第 2、3 站，看 Embedding 與注意力從雜訊慢慢長出結構。</p>
+
+    <h3>自己下個開頭</h3>
+    <div class="row">
+      <input type="text" id="gen-prompt" value="[lab] fix: " spellcheck="false" aria-label="生成的開頭">
+      <label class="inline">溫度 <input type="range" id="gen-temp" min="0.2" max="1.5" step="0.1" value="0.8"><span id="gen-temp-v">0.8</span></label>
+      <button class="btn" id="gen-go">生成 3 條</button>
+    </div>
+    <ul class="gen" id="gen-out"></ul>
+    <p class="note">溫度低 → 只挑機率最高的字，保守重複；溫度高 → 願意冒險，也更容易胡說。</p>
+
+    <details>
+      <summary>換成自己的語料</summary>
+      <p class="note">一行一句。換語料會重建詞表與模型，訓練進度歸零。</p>
+      <textarea id="corpus" rows="8" spellcheck="false"></textarea>
+      <div class="row"><button class="btn" id="corpus-apply">套用並重建模型</button><span class="err" id="corpus-err"></span></div>
+    </details>
+  </section>
+
+  <!-- 06 -->
+  <section class="station" id="s6">
+    <header><span class="num">06</span><h2>變成觸發器：只認幾種意圖</h2></header>
+    <p>同一副軀幹（Embedding + Blocks），把「猜下一個字」的輸出頭換成一顆只有 4 個輸出的<strong>分類頭</strong>，讀最後一個 token 的向量，
+    回答「這句話是哪種意圖」。這就是你在 ESP 上跑杯子辨識的同一種定位：小、專一、常駐，每打一個字就判斷一次。</p>
+    <div class="funnel">
+      <div><b>規則</b>Regex / AST<small>微秒，但看到「commit」就會誤觸</small></div>
+      <div class="me"><b>Spark 觸發器</b>這一站<small>毫秒，看得懂「先不要 commit」</small></div>
+      <div><b>大型模型</b>Claude / 地端<small>秒，只在被觸發時才叫醒</small></div>
+    </div>
+    <div class="row controls">
+      <button class="btn primary" id="cls-go">訓練觸發器 400 步</button>
+      <button class="btn" id="cls-reset">重置</button>
+      <span class="badge" id="cls-from"></span>
+    </div>
+    <div class="stats">
+      <div><span id="cls-step">0</span><small>步</small></div>
+      <div><span id="cls-loss">–</span><small>loss</small></div>
+      <div><span id="cls-acc">–</span><small>沒看過的句子答對率</small></div>
+    </div>
+    <canvas id="cls-cv" class="cv chart short"></canvas>
+
+    <h3>打字試試</h3>
+    <label class="field">假裝你正在跟工具講話
+      <input type="text" id="cls-in" maxlength="32" value="好了，這樣可以提交了" spellcheck="false">
+    </label>
+    <div class="chips" id="cls-chips"></div>
+    <div class="trigger">
+      <div class="bars" id="cls-bars"></div>
+      <div class="lamp" id="lamp"><span class="lamp-ic">⚡</span><b id="lamp-t">待命</b><small id="lamp-s"></small></div>
+    </div>
+    <div class="row">
+      <label class="inline">觸發門檻 <input type="range" id="thr" min="50" max="99" value="85"><span id="thr-v">85%</span></label>
+      <span class="note" id="cls-ms"></span>
+    </div>
+    <p class="note">門檻越高越不容易誤觸，但也越容易漏掉。訓練資料全是模板合成的 360 句，所以「答對率」偏樂觀；
+    多打幾句模板裡沒有的講法，就會看到它哪裡還不行，那正是要補資料的地方。</p>
+
+    <details>
+      <summary>看／改訓練資料</summary>
+      <p class="note">每行「意圖 | 句子」，意圖只能是 commit、test、help、none。加幾句你自己的講法再重新訓練。</p>
+      <textarea id="intents" rows="8" spellcheck="false"></textarea>
+      <div class="row"><button class="btn" id="intents-apply">套用並重建模型</button><span class="err" id="intents-err"></span></div>
+    </details>
+  </section>
+
+  <!-- 07 -->
+  <section class="station" id="s7">
+    <header><span class="num">07</span><h2>接下來，以及哪裡需要長時間運算</h2></header>
+    <table class="plan">
+      <thead><tr><th>要做的事</th><th>規模</th><th>在哪跑</th><th>大概多久</th></tr></thead>
+      <tbody>
+        <tr><td>這一頁的模型</td><td>約 4 萬參數</td><td>瀏覽器</td><td>15 秒 – 1 分鐘</td></tr>
+        <tr><td>用 PyTorch 重寫一次，對照 <code>gpt.js</code></td><td>同上</td><td>Mac mini</td><td>幾秒</td></tr>
+        <tr><td>正式版 spark（8k BPE、ctx 512、4 層）吃真實 git 歷史</td><td>約 540 萬參數</td><td>Mac mini 或 GTX 1070</td><td>預估數十分鐘到數小時，看資料量（未實測）</td></tr>
+        <tr><td>從零預訓練 GPT-2 small</td><td>1.24 億參數</td><td>兩台都不夠</td><td>公開紀錄是 8 張 A100 跑約 4 天；改成載入 OpenAI 釋出的權重</td></tr>
+      </tbody>
+    </table>
+    <p>建議的順序：先在這一頁把意圖種類與資料格式玩到有感覺 → 蒐集真實資料（自己 repo 的 git 歷史）→ 用 PyTorch 訓練正式版 → 匯出 ONNX 放回網頁。
+    真正決定觸發器好不好用的是資料，不是模型大小。</p>
+  </section>
+
+  <footer>引擎原始碼：<a href="gpt.js"><code>gpt.js</code></a>（約 560 行，沒有任何套件）　自我檢查：<code>node spark-lab/test/check.js</code>（梯度檢查、參數量公式、實際訓練）</footer>
+</main>
+</div>
+
+<script src="gpt.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

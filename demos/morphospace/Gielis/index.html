@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gielis 超級公式｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Gielis (2003) 的超級公式：r(φ) = ( |cos(mφ/4)|^n₂ + |sin(mφ/4)|^n₃ )^(−1/n₁)
+// 一條式子涵蓋圓、多邊形、星形、花瓣；海星、矽藻、花的輪廓都落在同一個四維空間裡。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const STEPS = 720;
+
+  function outline(p) {
+    const pts = [];
+    let max = 0;
+    for (let i = 0; i < STEPS; i++) {
+      const phi = (i / STEPS) * Math.PI * 2, t = (p.m * phi) / 4;
+      let r = Math.pow(Math.pow(Math.abs(Math.cos(t)), p.n2) + Math.pow(Math.abs(Math.sin(t)), p.n3), -1 / p.n1);
+      if (!isFinite(r)) r = 0;
+      max = Math.max(max, r);
+      pts.push([r * Math.cos(phi), r * Math.sin(phi)]);
+    }
+    return { pts, max: max || 1 };
+  }
+
+  function draw(ctx, w, h, p, view) {
+    const { pts, max } = outline(p);
+    const s = (Math.min(w, h) * 0.44) / max;
+    const hue = 28 + ((p.m * 26) % 300);
+    const dark = view.colors.dark;
+    ctx.lineJoin = 'round';
+    // 同一條輪廓往內縮幾層，看起來像花瓣或矽藻殼的同心紋
+    const layers = view.cell ? 3 : 5;
+    for (let i = 0; i < layers; i++) {
+      const k = s * (1 - i / (layers + 0.6));
+      ctx.beginPath();
+      pts.forEach(([x, y], j) => {
+        const X = w / 2 + x * k, Y = h / 2 - y * k;
+        if (j) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = `hsla(${hue},${dark ? 50 : 55}%,${(dark ? 34 : 78) + (dark ? 7 : -7) * i}%,0.9)`;
+      ctx.fill();
+      ctx.strokeStyle = `hsl(${hue},45%,${dark ? 78 : 30}%)`;
+      ctx.lineWidth = i ? 0.6 : 1.4;
+      ctx.stroke();
+    }
+  }
+
+  M.app({
+    title: 'Gielis 超級公式',
+    subtitle: '一條極座標式子，四個數字：對稱數 <i>m</i> 與三個指數 <i>n₁ n₂ n₃</i>。圓、多邊形、海星、花與矽藻的輪廓都是它的特例',
+    params: [
+      { key: 'm', sym: 'm', label: '<i>m</i> 對稱數', min: 0, max: 16, step: 1, value: 5, hint: '有幾個角（或幾片花瓣）；0 是圓' },
+      { key: 'n1', sym: 'n₁', label: '<i>n₁</i> 整體指數', min: 0.2, max: 20, step: 0.1, value: 2, hint: '小 → 尖刺往外伸；大 → 趨近圓' },
+      { key: 'n2', sym: 'n₂', label: '<i>n₂</i> 餘弦指數', min: 0.2, max: 20, step: 0.1, value: 7, hint: '和 n₃ 相等時每個角左右對稱' },
+      { key: 'n3', sym: 'n₃', label: '<i>n₃</i> 正弦指數', min: 0.2, max: 20, step: 0.1, value: 7, hint: '和 n₂ 不同時相鄰的角一大一小' },
+    ],
+    matrix: { x: { key: 'm', values: [2, 3, 4, 5, 8] }, y: { key: 'n1', values: [0.5, 1, 2, 5, 14] } },
+    presets: [
+      { name: '海星', values: { m: 5, n1: 2, n2: 7, n3: 7 } },
+      { name: '三角矽藻', values: { m: 3, n1: 4.5, n2: 10, n3: 10 } },
+      { name: '方形矽藻', values: { m: 4, n1: 12, n2: 15, n3: 15 } },
+      { name: '花', values: { m: 8, n1: 3, n2: 4.5, n3: 4.5 } },
+      { name: '雪花', values: { m: 6, n1: 1, n2: 7, n3: 8 } },
+      { name: '水滴', values: { m: 1, n1: 0.5, n2: 0.5, n3: 0.5 } },
+      { name: '花粉', values: { m: 7, n1: 10, n2: 6, n3: 6 } },
+      { name: '大小瓣', values: { m: 6, n1: 1.4, n2: 1.2, n3: 9 } },
+    ],
+    describe(p) {
+      if (p.m === 0) return '圓：m = 0 時式子與角度無關';
+      if (p.m === 1) return '水滴形：只有一個尖端';
+      if (p.n1 >= 8 && Math.abs(p.n2 - p.n3) < 0.5) return `圓角 ${p.m} 邊形`;
+      if (Math.abs(p.n2 - p.n3) >= 2) return `${p.m} 重對稱，相鄰的角大小不同`;
+      return p.n1 < 1.2 ? `${p.m} 瓣，尖端外伸` : `${p.m} 角星形`;
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noai, noimageai" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>精靈堆疊賽車</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #111; color: #e6e6e6;
+    font-family: system-ui, "Microsoft JhengHei", sans-serif;
+    overflow: hidden;
+  }
+  #screen {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #hud {
+    position: fixed; left: 8px; top: 8px; z-index: 10;
+    color: #e6e6e6;
+    font: 12px/1.5 system-ui, "Microsoft JhengHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+    background: rgba(0, 0, 0, .6);
+    padding: 6px 10px; border-radius: 4px;
+    white-space: pre; pointer-events: none;
+  }
+  #about-toggle {
+    position: fixed; top: 8px; right: 8px; z-index: 30;
+    background: #1a1c20; color: #e6e6e6;
+    border: 1px solid #353a44; border-radius: 4px;
+    padding: 5px 11px; cursor: pointer;
+    font: 600 13px/1.4 system-ui, "Microsoft JhengHei", sans-serif;
+  }
+  #about-toggle:hover { border-color: #e0533d; color: #fff; }
+  body.about-open.about-docked #about-toggle { right: 328px; }
+  body.about-open.about-overlay #about-toggle { display: none; }
+
+  #about {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 320px; max-width: 100vw;
+    z-index: 20; display: none; overflow-y: auto;
+    background: #1a1c20; color: #e6e6e6;
+    border-left: 1px solid #2b2f38;
+    padding: 16px;
+    font-size: 13px; line-height: 1.6;
+  }
+  body.about-open #about { display: block; }
+  body.about-open.about-overlay #about {
+    background: rgba(26, 28, 32, 0.92);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .about-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 8px;
+  }
+  .about-head h1 {
+    margin: 0; font-size: 18px; font-weight: 700; color: #e6e6e6;
+  }
+  #about-close {
+    background: transparent; color: #9aa0a6;
+    border: 1px solid transparent; border-radius: 4px;
+    width: 28px; height: 28px; padding: 0; cursor: pointer;
+    font-size: 20px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #about-close:hover { color: #e6e6e6; border-color: #353a44; }
+  .about-lead {
+    margin: 0 0 16px; color: #9aa0a6;
+  }
+
+  .about-step {
+    padding-top: 14px; margin-top: 14px;
+    border-top: 1px solid #2b2f38;
+  }
+  .about-step h2 {
+    margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #e6e6e6;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .about-step h2 .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 4px;
+    background: #e0533d; color: #fff; font-size: 12px; font-weight: 700;
+    flex: none;
+  }
+  .about-step p {
+    margin: 8px 0 0; color: #9aa0a6;
+  }
+  .about-step img.blueprint {
+    display: block; width: 100%; height: auto;
+    border-radius: 4px; border: 1px solid #2b2f38;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+
+  .slice-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px; background: #14161a;
+    border-radius: 4px; border: 1px solid #2b2f38;
+  }
+  .slice-hint {
+    font-size: 11px; color: #9aa0a6;
+  }
+  #slice-strip {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #stack-preview {
+    display: block; width: 100%; height: auto;
+    background: #14161a; border-radius: 4px; border: 1px solid #2b2f38;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .stack-caption {
+    display: flex; justify-content: space-around;
+    font-size: 11px; color: #9aa0a6; margin-top: 4px;
+  }
+  .about-controls {
+    padding-top: 14px; margin-top: 14px;
+    border-top: 1px solid #2b2f38;
+  }
+  .about-controls h2 {
+    margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #e6e6e6;
+  }
+  .ctrl-list {
+    display: grid; grid-template-columns: auto 1fr; gap: 6px 10px;
+    margin: 0; align-items: center;
+  }
+  .ctrl-list dt {
+    margin: 0;
+  }
+  .ctrl-list dd {
+    margin: 0; color: #9aa0a6;
+  }
+  kbd {
+    display: inline-block; padding: 1px 6px;
+    font: 600 11px/1.5 system-ui, "Microsoft JhengHei", sans-serif;
+    color: #e6e6e6; background: #262930;
+    border: 1px solid #383d47; border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<div id="hud"></div>
+<button id="about-toggle" type="button" aria-label="開關製程面板" aria-expanded="false">製程</button>
+<aside id="about" aria-label="製程說明">
+  <div class="about-head">
+    <h1>精靈堆疊賽車</h1>
+    <button id="about-close" type="button" aria-label="關閉製程面板">×</button>
+  </div>
+  <p class="about-lead">把一台車切成 13 張水平切片，每張往上偏 1 像素、同角度旋轉疊畫，就有立體感。</p>
+
+  <section class="about-step">
+    <h2><span class="step-num">1</span>Gemini 畫三視圖</h2>
+    <img class="blueprint" src="docs/pipeline/blueprint.webp" alt="Gemini 畫的正交三視圖藍圖">
+    <p>直接叫模型畫切片會失敗（每格都畫成完整的車），改畫正交的俯視／側視／後視就很穩定。</p>
+  </section>
+
+  <section class="about-step">
+    <h2><span class="step-num">2</span>程式雕成體素</h2>
+    <div class="slice-wrap">
+      <span class="slice-hint">13 張切片（放大 2 倍）：由左到右、由上到下是最底層（輪胎）到車頂</span>
+      <canvas id="slice-strip"></canvas>
+    </div>
+    <p>取三視圖輪廓的交集得到 32×16×13 的體素；顏色頂面取俯視、側面取側視、後面取後視。</p>
+  </section>
+
+  <section class="about-step">
+    <h2><span class="step-num">3</span>疊起來開</h2>
+    <canvas id="stack-preview"></canvas>
+    <div class="stack-caption"><span>1px 疊合</span><span>3px 分層</span></div>
+    <p>每層往上偏 1px、旋轉同一個角度；按 <kbd>E</kbd> 看分層、<kbd>C</kbd> 換成程序產生的對照車。</p>
+  </section>
+
+  <section class="about-controls">
+    <h2>操作說明</h2>
+    <dl class="ctrl-list">
+      <dt><kbd>方向鍵</kbd>／<kbd>WASD</kbd></dt><dd>駕駛</dd>
+      <dt><kbd>Space</kbd></dt><dd>手煞車</dd>
+      <dt><kbd>R</kbd></dt><dd>重置</dd>
+      <dt><kbd>C</kbd></dt><dd>換車</dd>
+      <dt><kbd>E</kbd></dt><dd>分層</dd>
+      <dt><kbd>Z</kbd></dt><dd>放大</dd>
+      <dt><kbd>Shift+S</kbd></dt><dd>切片條</dd>
+      <dt><kbd>I</kbd></dt><dd>開關這個面板</dd>
+    </dl>
+  </section>
+</aside>
+<script src="js/stack.js"></script>
+<script src="js/procCar.js"></script>
+<script src="js/track.js"></script>
+<script src="assets/cars/manifest.js"></script>
+<script src="js/main.js"></script>
+<script src="js/about.js"></script>
+</body>
+</html>

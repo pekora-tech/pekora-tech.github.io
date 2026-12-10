@@ -1,0 +1,37 @@
+{
+ "source": "assets/ren/side/voice_set1/clip_s1251_turbo.mp4",
+ "lines": {
+  "attack": {
+   "file": "attack.mp3",
+   "duration": 0.314,
+   "start": 0.924,
+   "dur": 0.219,
+   "peakDb": -0.4,
+   "pitchHz": 337
+  },
+  "attack2": {
+   "file": "attack2.mp3",
+   "duration": 0.418,
+   "start": 1.826,
+   "dur": 0.323,
+   "peakDb": -0.6,
+   "pitchHz": 172
+  },
+  "hurt": {
+   "file": "hurt.mp3",
+   "duration": 0.287,
+   "start": 3.32,
+   "dur": 0.192,
+   "peakDb": 0.0,
+   "pitchHz": 279
+  },
+  "death": {
+   "file": "death.mp3",
+   "duration": 0.726,
+   "start": 4.932,
+   "dur": 0.631,
+   "peakDb": -3.8,
+   "pitchHz": 105
+  }
+ }
+}

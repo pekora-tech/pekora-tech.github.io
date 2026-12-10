@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鳥蛋｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// 鳥蛋的形態空間：Stoddard 等人 (2017, Science) 用兩個數字描述約 1400 種鳥的蛋，
+// 不對稱度 A（一頭比另一頭尖多少）與橢圓度 E（比球長多少）。
+// 輪廓用 Baker (2002) 的式子：y = T·(1+x)^(1/(1+λ))·(1−x)^(λ/(1+λ))，x 從 −1（鈍端）到 +1（尖端），
+// 其中 λ = A + 1、T = 1/(E + 1)。A = 0 時是橢圓，A = E = 0 時是球。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const STEPS = 96;
+
+  function half(p, x) {
+    const lam = 1 + p.A, T = 1 / (1 + p.E);
+    return T * Math.pow(1 + x, 1 / (1 + lam)) * Math.pow(1 - x, lam / (1 + lam));
+  }
+
+  // 固定種子的亂數，斑點才不會每次重畫都跳
+  function rng(a) {
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const SHELL = [245, 239, 226], BILI = [112, 186, 184], PROTO = [178, 128, 90], SPOT = [92, 56, 36];
+
+  function draw(ctx, w, h, p, view) {
+    const s = Math.min(h * 0.4, w * 0.42), cx = w / 2, cy = h / 2 - s * 0.03;
+    // 尖端朝上
+    const path = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= STEPS; i++) { const x = -Math.cos((i / STEPS) * Math.PI); ctx.lineTo(cx + half(p, x) * s, cy - x * s); }
+      for (let i = STEPS; i >= 0; i--) { const x = -Math.cos((i / STEPS) * Math.PI); ctx.lineTo(cx - half(p, x) * s, cy - x * s); }
+      ctx.closePath();
+    };
+    const T = 1 / (1 + p.E);
+
+    ctx.fillStyle = view.colors.dark ? 'rgba(0,0,0,0.35)' : 'rgba(60,50,30,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(cx + s * 0.06, cy + s * 1.02, T * s * 0.8, s * 0.07, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const base = mix(mix(SHELL, BILI, p.g), PROTO, p.s * 0.3);
+    path();
+    ctx.fillStyle = `rgb(${base})`;
+    ctx.fill();
+
+    ctx.save();
+    path();
+    ctx.clip();
+    // 斑點：偏向鈍端，越靠輪廓邊緣越密（蛋面是彎的）
+    const rnd = rng(7), count = Math.round(p.s * (view.cell ? 90 : 520));
+    for (let i = 0; i < count; i++) {
+      const x = -1 + 2 * Math.pow(rnd(), 1.7), side = Math.sin((rnd() - 0.5) * Math.PI) * half(p, x);
+      const r = s * (0.006 + 0.034 * rnd() ** 3) * (view.cell ? 1.5 : 1);
+      ctx.fillStyle = `rgba(${SPOT},${0.3 + 0.55 * rnd()})`;
+      ctx.beginPath();
+      ctx.ellipse(cx + side * s, cy - x * s, r * (0.7 + 0.9 * rnd()), r, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 左上打光：亮點 → 透明 → 暗邊
+    const light = ctx.createRadialGradient(cx - T * s * 0.34, cy - s * 0.38, 0, cx - T * s * 0.2, cy - s * 0.2, s * 1.5);
+    light.addColorStop(0, 'rgba(255,255,255,0.55)');
+    light.addColorStop(0.3, 'rgba(255,255,255,0)');
+    light.addColorStop(1, 'rgba(20,14,8,0.6)');
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  M.app({
+    title: '鳥蛋',
+    subtitle: '兩個數字就夠描述一顆蛋的輪廓：不對稱度 <i>A</i>（一頭比另一頭尖多少）與橢圓度 <i>E</i>（比球長多少）。貓頭鷹的蛋在左上角，海鴉的在右下角',
+    params: [
+      { key: 'A', sym: 'A', label: '<i>A</i> 不對稱度', min: 0, max: 0.6, step: 0.01, value: 0.15, hint: '0 時兩頭一樣；越大尖端越尖' },
+      { key: 'E', sym: 'E', label: '<i>E</i> 橢圓度', min: 0, max: 0.9, step: 0.01, value: 0.33, hint: '0 時最寬處和長度一樣；越大越細長' },
+      { key: 'g', sym: 'g', label: '膽綠素（藍綠底色）', min: 0, max: 1, step: 0.01, value: 0, hint: '蛋殼的藍綠色來自這種色素' },
+      { key: 's', sym: 's', label: '原紫質（褐色斑點）', min: 0, max: 1, step: 0.01, value: 0, hint: '褐色的底色與斑點來自這種色素' },
+    ],
+    matrix: { x: { key: 'A', values: [0, 0.12, 0.25, 0.38, 0.5] }, y: { key: 'E', values: [0.05, 0.2, 0.4, 0.6, 0.8] } },
+    presets: [
+      { name: '褐鷹鴞', values: { A: 0.02, E: 0.08, g: 0, s: 0 } },
+      { name: '雞', values: { A: 0.15, E: 0.33, g: 0, s: 0 } },
+      { name: '旅鶇', values: { A: 0.14, E: 0.36, g: 0.9, s: 0 } },
+      { name: '蜂鳥', values: { A: 0.08, E: 0.6, g: 0, s: 0 } },
+      { name: '塚雉 (maleo)', values: { A: 0.03, E: 0.72, g: 0, s: 0.12 } },
+      { name: '姬濱鷸', values: { A: 0.48, E: 0.38, g: 0.08, s: 0.75 } },
+      { name: '崖海鴉', values: { A: 0.42, E: 0.68, g: 0.7, s: 0.6 } },
+    ],
+    describe(p) {
+      const lam = 1 + p.A, widest = (1 - lam) / (1 + lam);
+      const where = p.A < 0.02 ? '最寬處在正中間' : `最寬處偏向鈍端（離中心 ${Math.round(-widest * 100)}% 的半長）`;
+      if (p.A < 0.06 && p.E < 0.12) return '接近球形，' + where;
+      if (p.A >= 0.3 && p.E >= 0.5) return '又長又尖，' + where;
+      if (p.A >= 0.3) return '一頭尖的圓錐形，' + where;
+      if (p.E >= 0.5) return '細長、兩頭接近對稱，' + where;
+      return '典型的卵形，' + where;
+    },
+    note: '<i>A</i> 與 <i>E</i> 是 Stoddard 等人 (2017) 比較約 1400 種鳥蛋時用的兩個座標，輪廓用 Baker (2002) 的式子畫。預設鳥種的位置與顏色是示意值，不是量測資料。',
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

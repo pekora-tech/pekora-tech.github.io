@@ -1,0 +1,23 @@
+{
+ "char": "ren",
+ "view": "side",
+ "action": "death",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 288,
+ "frameH": 248,
+ "cols": 8,
+ "frames": 25,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 144,
+  "y": 233
+ },
+ "bbox": {
+  "x": 9,
+  "y": 8,
+  "w": 254,
+  "h": 231
+ }
+}

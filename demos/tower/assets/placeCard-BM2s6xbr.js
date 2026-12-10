@@ -1,0 +1,12 @@
+function e({placeAt:e,placeInfo:t,floor:n=null,heightAt:r=null,hold:i=5200,settle:a=600,repeatAfter:o=4e4,highAbove:s=160}){if(new URLSearchParams(globalThis.location?.search||``).get(`placecard`)===`0`||typeof document>`u`)return{update(){},dispose(){},current:null};let c=document.getElementById(`place-card-style`);c||(c=document.createElement(`style`),c.id=`place-card-style`,c.textContent=`
+#place-card { position: fixed; left: 50%; top: 9%; transform: translate(-50%, -6px); min-width: 280px; max-width: min(640px, 86vw);
+  padding: 14px 26px 15px; text-align: center; color: #f4efe6; pointer-events: none; opacity: 0;
+  transition: opacity .7s ease, transform .7s ease; font-family: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", serif;
+  background: linear-gradient(90deg, #0000 0%, #0f0d0bb8 18%, #0f0d0bb8 82%, #0000 100%); text-shadow: 0 1px 3px #000c; z-index: 20; }
+#place-card.show { opacity: 1; transform: translate(-50%, 0); }
+#place-card .pc-sub { font-size: 13px; letter-spacing: .18em; opacity: .78; }
+#place-card .pc-name { font-size: 30px; letter-spacing: .22em; margin: 3px 0 6px; font-weight: 600; }
+#place-card .pc-line { height: 1px; margin: 0 auto 8px; width: 60%; background: linear-gradient(90deg, #0000, #e8d9b8aa, #0000); }
+#place-card .pc-story { font-size: 14px; line-height: 1.6; opacity: .92; }
+#place-card .pc-draft { font-size: 11px; opacity: .5; margin-top: 5px; letter-spacing: .1em; }
+`,document.head.appendChild(c));let l=document.createElement(`div`);l.id=`place-card`,document.body.appendChild(l);let u=null,d=null,f=0,p=new Map,m=0;function h(e){l.innerHTML=`${e.sub?`<div class="pc-sub">${e.sub}</div>`:``}<div class="pc-name">${e.name}</div><div class="pc-line"></div>${e.story?`<div class="pc-story">${e.story}</div>`:``}${e.draft?`<div class="pc-draft">（暫名）</div>`:``}`,l.classList.add(`show`),clearTimeout(m),m=setTimeout(()=>l.classList.remove(`show`),i)}return{get current(){return u},update(i){let c=Date.now(),l=globalThis.lab?.character?.root?.position,m=i.x,g=i.y,_=i.z,v=!1;if(l&&Math.hypot(l.x-i.x,l.y-i.y,l.z-i.z)<45)m=l.x,g=l.y,_=l.z;else if(r){let e=i.y-r(i.x,i.z);v=e>s;let t=globalThis.lab?.controls?.target;e>25&&t&&(m=t.x,g=t.y,_=t.z)}let y=v&&n?n.id:e(m,_,g);if(y===u){d=null;return}if(y!==d){d=y,f=c;return}if(c-f<a||(u=y,d=null,c-(p.get(y)??-1e9)<o))return;p.set(y,c);let b=y===n?.id?n:t(y);b?.name&&h(b)},showNow(e){u=null,d=null,p.clear();let t=a;this.update(e),f-=t+1,this.update(e)},dispose(){clearTimeout(m),l.remove()}}}export{e as createPlaceCard};

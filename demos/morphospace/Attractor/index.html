@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clifford 吸子｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Clifford 吸子：把一個點反覆丟進
+//   x′ = sin(a·y) + c·cos(a·x)
+//   y′ = sin(b·x) + d·cos(b·y)
+// 把它走過的地方累積成亮度。四個數字張開的空間裡，一部分是混沌（絲綢般的圖形），
+// 一部分是規則軌道（收斂成幾個點或一圈細線），兩者的邊界犬牙交錯。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const off = document.createElement('canvas');
+
+  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  let lut = null, lutKey = '';
+  function palette(colors) {
+    if (lutKey === colors.bg) return lut;
+    lutKey = colors.bg;
+    const stops = colors.dark
+      ? [hex(colors.bg), [66, 58, 140], [226, 108, 92], [255, 238, 196]]
+      : [hex(colors.bg), [138, 160, 208], [72, 58, 138], [30, 20, 52]];
+    lut = new Uint8Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const t = (i / 255) * 3, k = Math.min(2, Math.floor(t)), f = t - k;
+      for (let j = 0; j < 3; j++) lut[i * 3 + j] = stops[k][j] + (stops[k + 1][j] - stops[k][j]) * f;
+    }
+    return lut;
+  }
+
+  function draw(ctx, w, h, p, view) {
+    const W = Math.max(8, Math.min(view.cell ? 220 : 900, Math.round(w * view.dpr)));
+    const H = Math.max(8, Math.round((W * h) / w));
+    const grid = new Uint32Array(W * H);
+    // 軌道一定落在 |x| ≤ 1 + |c|、|y| ≤ 1 + |d|
+    const s = Math.min(W / (2 + 2 * Math.abs(p.c)), H / (2 + 2 * Math.abs(p.d))) * 0.94;
+    const n = Math.round(W * H * (view.cell ? 1.6 : 2.4));
+    let x = 0.1, y = 0.1, max = 0, lit = 0;
+    for (let i = -100; i < n; i++) {
+      const nx = Math.sin(p.a * y) + p.c * Math.cos(p.a * x), ny = Math.sin(p.b * x) + p.d * Math.cos(p.b * y);
+      x = nx; y = ny;
+      if (i < 0) continue; // 前面幾步還沒落到吸子上
+      const k = ((H / 2 - y * s) | 0) * W + ((W / 2 + x * s) | 0);
+      const v = ++grid[k];
+      if (v === 1) lit++;
+      if (v > max) max = v;
+    }
+    const pal = palette(view.colors);
+    off.width = W; off.height = H;
+    const g = off.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+    const norm = 255 / Math.log(1 + max);
+    for (let i = 0, o = 0; i < grid.length; i++, o += 4) {
+      const k = grid[i] ? Math.max(40, Math.round(Math.log(1 + grid[i]) * norm)) * 3 : 0;
+      d[o] = pal[k]; d[o + 1] = pal[k + 1]; d[o + 2] = pal[k + 2]; d[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    ctx.drawImage(off, 0, 0, w, h);
+    // 只剩幾個點（週期軌道）時一個像素看不見，補畫成圓點
+    if (lit < 60) {
+      ctx.fillStyle = `rgb(${pal[255 * 3]},${pal[255 * 3 + 1]},${pal[255 * 3 + 2]})`;
+      const k = w / W;
+      for (let i = 0; i < grid.length; i++) if (grid[i]) {
+        ctx.beginPath();
+        ctx.arc(((i % W) + 0.5) * k, (((i / W) | 0) + 0.5) * k, view.cell ? 1.6 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 最大 Lyapunov 指數：兩條很靠近的軌道平均每步拉開多少（取對數）。正的就是混沌
+  function lyapunov(p) {
+    let x = 0.1, y = 0.1, vx = 1, vy = 0, sum = 0;
+    const N = 6000;
+    for (let i = -200; i < N; i++) {
+      const j11 = -p.c * p.a * Math.sin(p.a * x), j12 = p.a * Math.cos(p.a * y);
+      const j21 = p.b * Math.cos(p.b * x), j22 = -p.d * p.b * Math.sin(p.b * y);
+      const nx = Math.sin(p.a * y) + p.c * Math.cos(p.a * x), ny = Math.sin(p.b * x) + p.d * Math.cos(p.b * y);
+      const ux = j11 * vx + j12 * vy, uy = j21 * vx + j22 * vy, len = Math.hypot(ux, uy) || 1e-300;
+      vx = ux / len; vy = uy / len; x = nx; y = ny;
+      if (i >= 0) sum += Math.log(len);
+    }
+    return sum / N;
+  }
+
+  M.app({
+    title: 'Clifford 吸子',
+    subtitle: '把一個點反覆代進兩行三角函數，記下它走過的地方。四個係數 <i>a b c d</i> 張開一個空間：有些地方是絲綢般的混沌，有些地方只剩幾個點',
+    params: [
+      { key: 'a', sym: 'a', label: '<i>a</i>', min: -3, max: 3, step: 0.01, value: -1.4, hint: 'x′ = sin(a·y) + c·cos(a·x)' },
+      { key: 'b', sym: 'b', label: '<i>b</i>', min: -3, max: 3, step: 0.01, value: 1.6, hint: 'y′ = sin(b·x) + d·cos(b·y)' },
+      { key: 'c', sym: 'c', label: '<i>c</i>', min: -2, max: 2, step: 0.01, value: 1, hint: '餘弦項的份量（橫向）' },
+      { key: 'd', sym: 'd', label: '<i>d</i>', min: -2, max: 2, step: 0.01, value: 0.7, hint: '餘弦項的份量（縱向）' },
+    ],
+    matrix: { x: { key: 'a', values: [-2, -1.7, -1.4, -1.1, -0.8] }, y: { key: 'b', values: [1.2, 1.4, 1.6, 1.8, 2] } },
+    presets: [
+      { name: '浪花', values: { a: -1.4, b: 1.6, c: 1, d: 0.7 } },
+      { name: '耳朵', values: { a: 1.7, b: 1.7, c: 0.6, d: 1.2 } },
+      { name: '線團', values: { a: 1.5, b: -1.8, c: 1.6, d: 0.9 } },
+      { name: '沙漏', values: { a: -1.7, b: 1.3, c: -0.1, d: -1.2 } },
+      { name: '繭', values: { a: -1.8, b: -2, c: -0.5, d: -0.9 } },
+      { name: '筆跡', values: { a: 1.6, b: -0.6, c: -1.2, d: 1.6 } },
+    ],
+    describe(p) {
+      const l = lyapunov(p);
+      return l > 0.01
+        ? `混沌吸子：Lyapunov 指數 ≈ ${l.toFixed(2)}（> 0，鄰近的軌道指數拉開）`
+        : `規則軌道：Lyapunov 指數 ≈ ${l.toFixed(2)}（≤ 0），收斂成幾個點或一圈曲線`;
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

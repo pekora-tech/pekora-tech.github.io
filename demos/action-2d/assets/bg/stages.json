@@ -1,0 +1,78 @@
+{
+ "order": [
+  "forest",
+  "ruins",
+  "volcano"
+ ],
+ "stages": {
+  "forest": {
+   "id": "forest",
+   "name": "幽暗森林",
+   "ground": [
+    "#2f3d2a",
+    "#10160f"
+   ],
+   "midHeight": 300,
+   "particles": "fireflies",
+   "far": {
+    "file": "forest/far.jpg",
+    "w": 1376,
+    "h": 642,
+    "srcHorizon": 0.836
+   },
+   "mid": {
+    "file": "forest/mid.webp",
+    "w": 1856,
+    "h": 392,
+    "opaque": 0.43,
+    "greenLeft": 0.0
+   }
+  },
+  "ruins": {
+   "id": "ruins",
+   "name": "古代遺跡",
+   "ground": [
+    "#8a7650",
+    "#3c3122"
+   ],
+   "midHeight": 290,
+   "particles": "dust",
+   "far": {
+    "file": "ruins/far.jpg",
+    "w": 1856,
+    "h": 583,
+    "srcHorizon": 0.729
+   },
+   "mid": {
+    "file": "ruins/mid.webp",
+    "w": 1856,
+    "h": 369,
+    "opaque": 0.349,
+    "greenLeft": 0.0
+   }
+  },
+  "volcano": {
+   "id": "volcano",
+   "name": "熔岩火山",
+   "ground": [
+    "#2a1612",
+    "#0c0605"
+   ],
+   "midHeight": 240,
+   "particles": "embers",
+   "far": {
+    "file": "volcano/far.jpg",
+    "w": 1856,
+    "h": 568,
+    "srcHorizon": 0.71
+   },
+   "mid": {
+    "file": "volcano/mid.webp",
+    "w": 1376,
+    "h": 397,
+    "opaque": 0.67,
+    "greenLeft": 0.0
+   }
+  }
+ }
+}

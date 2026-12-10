@@ -1,0 +1,111 @@
+/* 形態空間（Morphospace）各頁共用樣式。預設深色，系統設成淺色時跟著換。 */
+:root {
+  color-scheme: dark;
+  --bg: #0f1012;
+  --card: #17181b;
+  --cell: #1f2125;
+  --cell-hover: #2a2d33;
+  --fg: #ecebe6;
+  --dim: #a3a199;
+  --line: #34363c;
+  --accent: #e0bd8a;
+  --accent-ink: #201a10;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --cell: #efece5;
+    --cell-hover: #e4e0d6;
+    --fg: #1d1c19;
+    --dim: #6a675f;
+    --line: #d5d1c6;
+    --accent: #8a5a1c;
+    --accent-ink: #ffffff;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+}
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mono { font-family: var(--mono); font-size: 12px; }
+
+/* 頁首 */
+.head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.head .titles { flex: 1 1 280px; }
+.head h1 { margin: 2px 0 4px; font-size: 26px; font-weight: 500; line-height: 1.25; }
+.head p { margin: 0; color: var(--dim); }
+.back { color: var(--dim); text-decoration: none; font-size: 13px; }
+.back:hover { color: var(--fg); }
+.seg { display: flex; flex: 0 0 auto; background: var(--card); border-radius: 999px; padding: 4px; }
+.seg button {
+  border: 1px solid transparent; background: none; color: var(--dim); font: inherit; font-size: 14px;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.seg button.on { color: var(--fg); border-color: var(--accent); background: var(--cell); }
+
+/* 卡片 */
+.card { background: var(--card); border-radius: 28px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.topbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.badge { font-size: 13px; color: var(--dim); }
+.badge b { color: var(--fg); font-weight: 600; margin-right: 8px; }
+.pill { background: var(--cell); color: var(--dim); border-radius: 999px; padding: 6px 12px; }
+.hint { margin: 0; text-align: center; font-size: 13px; color: var(--dim); }
+
+/* 5×5 矩陣 */
+.matrix { display: grid; grid-template-columns: auto repeat(5, minmax(0, 1fr)); gap: 6px; align-items: center; touch-action: pan-y; }
+.matrix .lab { color: var(--dim); text-align: center; white-space: nowrap; font-size: 11px; }
+.cell { padding: 0; border: 1px solid transparent; border-radius: 12px; background: var(--cell); cursor: pointer; overflow: hidden; display: block; }
+.cell:hover { background: var(--cell-hover); border-color: var(--line); }
+.cell:focus-visible, .seg button:focus-visible, .chip:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cell canvas { display: block; width: 100%; aspect-ratio: 1; }
+canvas.single { display: block; width: 100%; height: clamp(300px, 62vh, 540px); border-radius: 16px; background: var(--cell); }
+canvas.drag { cursor: grab; touch-action: none; }
+canvas.drag:active { cursor: grabbing; }
+
+/* 控制區 */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips .lead { color: var(--dim); font-size: 13px; }
+.chip, .btn {
+  border: 1px solid var(--line); background: var(--cell); color: var(--fg); font: inherit; font-size: 14px;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+}
+.chip:hover, .btn:hover { background: var(--cell-hover); }
+.chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.slider { background: var(--cell); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.slider .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.slider .name { font-size: 13px; font-weight: 600; }
+.slider .val { font-size: 15px; }
+.slider input { width: 100%; accent-color: var(--accent); margin: 2px 0; }
+.slider .hintline { font-size: 12px; color: var(--dim); }
+.foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.foot label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.foot input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px; }
+.note { margin: 0; font-size: 13px; color: var(--dim); }
+
+/* 入口頁 */
+.head .how { margin-top: 8px; font-size: 13px; }
+.group { margin-top: 8px; }
+.group h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--accent); }
+.group p { margin: 2px 0 0; font-size: 13px; color: var(--dim); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.tile { background: var(--card); border: 1px solid transparent; border-radius: 20px; padding: 16px; color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
+.tile:hover { border-color: var(--accent); }
+.tile h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.tile p { margin: 0; font-size: 13px; color: var(--dim); }
+.tile .axes { color: var(--accent); margin-top: auto; padding-top: 6px; }

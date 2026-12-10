@@ -1,0 +1,23 @@
+{
+ "char": "wolf",
+ "view": "side",
+ "action": "walk",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 384,
+ "frameH": 240,
+ "cols": 6,
+ "frames": 6,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 192,
+  "y": 222
+ },
+ "bbox": {
+  "x": 10,
+  "y": 8,
+  "w": 357,
+  "h": 220
+ }
+}

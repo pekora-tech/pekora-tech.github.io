@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noai, noimageai" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlayCanvas 場景</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: light dark; --bg: #f4efe6; --fg: #1c1a17; --muted: #6d665c; --card: #fffdf8; --line: #ddd4c4; --accent: #c8402a; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #17150f; --fg: #ece6da; --muted: #a59d8f; --card: #211e17; --line: #3a352b; --accent: #ec6a4f; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 16px 48px; background: var(--bg); color: var(--fg); font: 15px/1.6 system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif; }
+    main { max-width: 1080px; margin: 0 auto; }
+    h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: .04em; }
+    .sub { color: var(--muted); margin: 0 0 24px; }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    .card { display: flex; flex-direction: column; color: inherit; text-decoration: none; flex: 1; }
+    .card img, .noimg { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--line); }
+    .card:hover img { filter: brightness(1.06); }
+    .name { font-size: 17px; font-weight: 600; color: var(--accent); padding: 12px 16px 0; }
+    .name small { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+    .desc { padding: 2px 16px 0; font-size: 14px; }
+    .modes { margin: 8px 0 0; padding: 0 16px 14px; }
+    .modes a { color: var(--muted); margin-right: 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>PlayCanvas 場景</h1>
+    <p class="sub">花、草與北海道農家，全部由程式產生（沒有外部模型與貼圖）。需要支援 WebGPU 或 WebGL2 的瀏覽器；進場景後拖曳轉視角，按 H 開關面板。</p>
+    <ul>
+    <li>
+      <a class="card" href="./furano/">
+        <img src="./furano/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">富良野薰衣草田 <small>furano</small></span>
+        <span class="desc">PlayCanvas WebGPU 北海道富良野薰衣草田場景</span>
+      </a>
+      <p class="modes">
+        <a href="./furano/?q=low">低品質</a>
+        <a href="./furano/?q=high">高品質</a>
+        <a href="./furano/?device=webgl2">WebGL2</a>
+        <a href="./furano/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    <li>
+      <a class="card" href="./grassland/">
+        <img src="./grassland/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">草原 <small>grassland</small></span>
+        <span class="desc">PlayCanvas WebGPU 草原場景（參考 PlayCanvas 官方影片草原片段）</span>
+      </a>
+      <p class="modes">
+        <a href="./grassland/?q=low">低品質</a>
+        <a href="./grassland/?q=high">高品質</a>
+        <a href="./grassland/?device=webgl2">WebGL2</a>
+        <a href="./grassland/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    <li>
+      <a class="card" href="./flower/">
+        <img src="./flower/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">波斯菊 <small>flower</small></span>
+        <span class="desc">PlayCanvas WebGPU 波斯菊（Cosmos bipinnatus）細節刻劃</span>
+      </a>
+      <p class="modes">
+        <a href="./flower/?q=low">低品質</a>
+        <a href="./flower/?q=high">高品質</a>
+        <a href="./flower/?device=webgl2">WebGL2</a>
+        <a href="./flower/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    <li>
+      <a class="card" href="./lavender/">
+        <img src="./lavender/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">薰衣草 <small>lavender</small></span>
+        <span class="desc">PlayCanvas WebGPU 薰衣草（Lavandula angustifolia）細節刻劃</span>
+      </a>
+      <p class="modes">
+        <a href="./lavender/?q=low">低品質</a>
+        <a href="./lavender/?q=high">高品質</a>
+        <a href="./lavender/?device=webgl2">WebGL2</a>
+        <a href="./lavender/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    <li>
+      <a class="card" href="./poppy/">
+        <img src="./poppy/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">虞美人 <small>poppy</small></span>
+        <span class="desc">PlayCanvas WebGPU 虞美人／雪莉罌粟（Papaver rhoeas）細節刻劃</span>
+      </a>
+      <p class="modes">
+        <a href="./poppy/?q=low">低品質</a>
+        <a href="./poppy/?q=high">高品質</a>
+        <a href="./poppy/?device=webgl2">WebGL2</a>
+        <a href="./poppy/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    <li>
+      <a class="card" href="./gypsophila/">
+        <img src="./gypsophila/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">滿天星 <small>gypsophila</small></span>
+        <span class="desc">PlayCanvas WebGPU 宿根滿天星（Gypsophila paniculata）細節刻劃</span>
+      </a>
+      <p class="modes">
+        <a href="./gypsophila/?q=low">低品質</a>
+        <a href="./gypsophila/?q=high">高品質</a>
+        <a href="./gypsophila/?device=webgl2">WebGL2</a>
+        <a href="./gypsophila/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    <li>
+      <a class="card" href="./house/">
+        <img src="./house/thumb.webp" alt="" loading="lazy" width="640" height="400">
+        <span class="name">北海道農家 <small>house</small></span>
+        <span class="desc">PlayCanvas WebGPU 北海道農家建築細節刻劃</span>
+      </a>
+      <p class="modes">
+        <a href="./house/?q=low">低品質</a>
+        <a href="./house/?q=high">高品質</a>
+        <a href="./house/?device=webgl2">WebGL2</a>
+        <a href="./house/?dof=0">關閉景深</a>
+      </p>
+    </li>
+    </ul>
+  </main>
+</body>
+</html>
