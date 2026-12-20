@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hubble 星系｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Hubble (1926) 的星系分類「音叉圖」本身就是一張形態地圖：
+// 橢圓星系 E → 透鏡狀 S0 → 螺旋 Sa、Sb、Sc（核球越來越小、旋臂越捲越鬆），另一支是有棒的 SBa、SBb、SBc。
+// 這裡用幾個數字撒星星：核球比例、旋臂的捲繞角（對數螺旋）、旋臂數、棒長、旋臂對比。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const RAD = Math.PI / 180;
+  const cache = new Map();
+
+  function rng(a) {
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 四類星星：0 核球與棒（偏黃的老恆星）、1 盤面、2 旋臂（偏藍的年輕恆星）、3 旋臂上的粉紅色恆星形成區
+  function build(p, n) {
+    const key = [p.m, p.pitch, p.bar, p.bulge, p.con, n].join(',');
+    let out = cache.get(key);
+    if (out) return out;
+    const rnd = rng(11), gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+    const lists = [[], [], [], []];
+    const tanP = Math.tan(p.pitch * RAD), L = 0.42 * p.bar, r0 = Math.max(0.06, L);
+    const sig = 0.06 + 0.22 * p.bulge * p.bulge;
+    for (let i = 0; i < n; i++) {
+      if (rnd() < p.bulge) {
+        lists[0].push(gauss() * sig, gauss() * sig * 0.65, gauss() * sig);
+      } else if (rnd() < p.bar * 0.45) {
+        lists[0].push(M.clamp(gauss() * 0.6, -1.1, 1.1) * L, gauss() * 0.02, gauss() * (0.018 + 0.04 * L));
+      } else {
+        const r = Math.min(1.05, r0 + -Math.log(1 - rnd() * 0.96) * 0.21);
+        const inArm = rnd() < p.con;
+        // 對數螺旋：θ = ln(r / r₀) / tan(捲繞角)，旋臂從棒的兩端（或核球邊緣）出發
+        const th = inArm
+          ? (Math.floor(rnd() * p.m) * 2 * Math.PI) / p.m + Math.log(r / r0) / tanP + gauss() * Math.min(0.5, 0.07 / Math.pow(r, 0.6))
+          : rnd() * 2 * Math.PI;
+        lists[inArm ? (rnd() < 0.07 ? 3 : 2) : 1].push(r * Math.cos(th), gauss() * 0.012, r * Math.sin(th));
+      }
+    }
+    out = lists.map((l) => new Float32Array(l));
+    if (cache.size > 60) cache.clear();
+    cache.set(key, out);
+    return out;
+  }
+
+  const COLORS = ['255,212,150', '214,210,232', '168,198,255', '255,112,158'];
+  function draw(ctx, w, h, p, view) {
+    const lists = build(p, view.cell ? 1500 : 12000), rot = M.rot(view);
+    const scale = Math.min(w, h) * 0.46, sz = view.cell ? 1 : 1.3;
+    ctx.fillStyle = '#080a11';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    // 核球的光暈
+    const gr = scale * (0.1 + 0.42 * p.bulge);
+    const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, gr);
+    glow.addColorStop(0, `rgba(255,222,170,${0.25 + 0.4 * p.bulge})`);
+    glow.addColorStop(1, 'rgba(255,222,170,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(w / 2 - gr, h / 2 - gr, 2 * gr, 2 * gr);
+    lists.forEach((a, c) => {
+      const alpha = (view.cell ? 0.8 : 0.55) * (c === 1 ? 0.6 : 1), big = c === 3 ? sz * 1.6 : sz;
+      ctx.fillStyle = `rgba(${COLORS[c]},${alpha})`;
+      for (let i = 0; i < a.length; i += 3) {
+        const q = rot(a[i], a[i + 1], a[i + 2]);
+        ctx.fillRect(w / 2 + q[0] * scale, h / 2 - q[1] * scale, big, big);
+      }
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  M.app({
+    title: 'Hubble 星系',
+    subtitle: 'Hubble 的音叉圖是天文學的形態地圖：核球比例與旋臂的捲繞角決定 Sa、Sb、Sc，加一根棒就走到另一支 SBa、SBb、SBc，核球佔滿就是橢圓星系',
+    is3d: true,
+    yaw: 0.4,
+    pitch: 0.95,
+    params: [
+      { key: 'bulge', sym: 'B', label: '<i>B</i> 核球比例', min: 0, max: 1, step: 0.01, value: 0.25, hint: '多少恆星在中央的核球；1 是橢圓星系' },
+      { key: 'pitch', sym: 'i', label: '<i>i</i> 捲繞角', min: 5, max: 50, step: 1, value: 16, hint: '旋臂和圓周的夾角：小 → 捲得緊，大 → 張得開' },
+      { key: 'm', sym: 'm', label: '<i>m</i> 旋臂數', min: 1, max: 6, step: 1, value: 2, hint: '兩條最常見' },
+      { key: 'bar', sym: 'b', label: '<i>b</i> 棒長', min: 0, max: 1, step: 0.01, value: 0, hint: '0 沒有棒；有棒時旋臂從棒的兩端出發' },
+      { key: 'con', sym: 'c', label: '<i>c</i> 旋臂對比', min: 0, max: 1, step: 0.01, value: 0.75, hint: '盤面恆星有多少集中在旋臂上；0 是沒有旋臂的盤' },
+    ],
+    matrix: { x: { key: 'pitch', values: [8, 14, 22, 32, 45] }, y: { key: 'bulge', values: [0.6, 0.45, 0.3, 0.15, 0.05] } },
+    presets: [
+      { name: 'Sa', values: { bulge: 0.5, pitch: 9, m: 2, bar: 0, con: 0.7 } },
+      { name: 'Sb', values: { bulge: 0.3, pitch: 16, m: 2, bar: 0, con: 0.75 } },
+      { name: 'Sc', values: { bulge: 0.12, pitch: 26, m: 2, bar: 0, con: 0.8 } },
+      { name: '棒旋 SBb', values: { bulge: 0.22, pitch: 15, m: 2, bar: 0.65, con: 0.75 } },
+      { name: '多臂', values: { bulge: 0.15, pitch: 30, m: 5, bar: 0, con: 0.5 } },
+      { name: '透鏡狀 S0', values: { bulge: 0.45, pitch: 16, m: 2, bar: 0, con: 0 } },
+      { name: '橢圓 E', values: { bulge: 1, pitch: 16, m: 2, bar: 0, con: 0 } },
+    ],
+    describe(p) {
+      if (p.bulge >= 0.9) return 'E 橢圓星系：幾乎只有核球';
+      if (p.con < 0.1) return (p.bar > 0.25 ? 'SB0' : 'S0') + ' 透鏡狀星系：有盤面、沒有旋臂';
+      const stage = p.pitch < 12 ? 'a' : p.pitch < 22 ? 'b' : p.pitch < 34 ? 'c' : 'd';
+      return p.bar > 0.25 ? `SB${stage} 棒旋星系` : `S${stage} 螺旋星系`;
+    },
+    note: '星星是照機率撒的示意圖，不是動力學模擬。上面的分類只看捲繞角；真正的 Hubble 分類同時看核球大小、旋臂鬆緊與旋臂能不能解析成一顆顆亮點。',
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+ "char": "ren",
+ "view": "side",
+ "action": "tsuki",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 536,
+ "frameH": 288,
+ "cols": 8,
+ "frames": 34,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 268,
+  "y": 276
+ },
+ "bbox": {
+  "x": 172,
+  "y": 8,
+  "w": 354,
+  "h": 268
+ }
+}

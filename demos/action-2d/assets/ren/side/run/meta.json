@@ -1,0 +1,23 @@
+{
+ "char": "ren",
+ "view": "side",
+ "action": "run",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 200,
+ "frameH": 232,
+ "cols": 8,
+ "frames": 15,
+ "fps": 12,
+ "loop": true,
+ "anchor": {
+  "x": 100,
+  "y": 221
+ },
+ "bbox": {
+  "x": 10,
+  "y": 8,
+  "w": 170,
+  "h": 215
+ }
+}

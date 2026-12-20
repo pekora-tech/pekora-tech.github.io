@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chernoff 臉譜｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Chernoff (1973) 提議把多維資料畫成臉：每個變數控制一個五官特徵，因為人天生擅長分辨臉的細微差異。
+// 反過來看，這幾個數字就張開一個「表情空間」：光是眉毛斜度和嘴角兩個軸，就排得出開心、生氣、難過、奸笑。
+(function () {
+  'use strict';
+  const M = Morpho;
+
+  function draw(ctx, w, h, p, view) {
+    const R = Math.min(w, h) * 0.42, cx = w / 2, cy = h / 2;
+    const X = (x) => cx + x * R, Y = (y) => cy + y * R;
+    const dark = view.colors.dark, ink = '#3a2a14';
+    const rx = Math.min(1, p.face), ry = Math.min(1, 1 / p.face);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 臉
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * R, ry * R, 0, 0, Math.PI * 2);
+    ctx.fillStyle = dark ? '#e8b84a' : '#f2c654';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, R * 0.03);
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+
+    // 眼睛
+    const ex = 0.36 * rx, ey = -0.18 * ry, er = 0.13 * p.eye;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(X(side * ex), Y(ey), er * R * 0.85, er * R, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffdf6';
+      ctx.fill();
+      ctx.lineWidth = Math.max(0.8, R * 0.02);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(X(side * ex), Y(ey + er * 0.12), er * R * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = ink;
+      ctx.fill();
+      // 眉毛：b < 0 內側往下壓，b > 0 內側往上挑
+      const by = ey - er - 0.11, d = 0.13 * p.brow;
+      ctx.beginPath();
+      ctx.moveTo(X(side * (ex + 0.17)), Y(by + d * 0.6));
+      ctx.lineTo(X(side * (ex - 0.15)), Y(by - d));
+      ctx.lineWidth = Math.max(1.2, R * 0.045);
+      ctx.stroke();
+    }
+
+    // 嘴：上下兩條二次曲線，張開時中間填色
+    const mw = 0.42 * rx, my = 0.42 * ry, bend = 0.36 * p.mouth, gap = 0.34 * p.open;
+    ctx.beginPath();
+    ctx.moveTo(X(-mw), Y(my - bend * 0.5));
+    ctx.quadraticCurveTo(X(0), Y(my + bend - gap * 0.35), X(mw), Y(my - bend * 0.5));
+    ctx.quadraticCurveTo(X(0), Y(my + bend + gap), X(-mw), Y(my - bend * 0.5));
+    ctx.closePath();
+    ctx.fillStyle = '#5a1f1a';
+    if (p.open > 0.02) ctx.fill();
+    ctx.lineWidth = Math.max(1.2, R * 0.04);
+    ctx.stroke();
+  }
+
+  M.app({
+    title: 'Chernoff 臉譜',
+    subtitle: 'Chernoff 把多維資料畫成臉，因為人一眼就分得出臉的細微差異。反過來，幾個數字就張開一個表情空間：橫軸眉毛、縱軸嘴角',
+    params: [
+      { key: 'brow', sym: '眉', label: '眉毛斜度', min: -1, max: 1, step: 0.05, value: 0, hint: '負：內側下壓；正：內側上挑' },
+      { key: 'mouth', sym: '嘴', label: '嘴角', min: -1, max: 1, step: 0.05, value: 0.6, hint: '負：下垂；正：上揚' },
+      { key: 'open', sym: '開', label: '嘴張開', min: 0, max: 1, step: 0.05, value: 0, hint: '0 是閉著' },
+      { key: 'eye', sym: '眼', label: '眼睛大小', min: 0.5, max: 1.6, step: 0.05, value: 1, hint: '' },
+      { key: 'face', sym: '臉', label: '臉型（寬 ÷ 高）', min: 0.7, max: 1.4, step: 0.01, value: 1, hint: '小於 1 是長臉，大於 1 是寬臉' },
+    ],
+    matrix: { x: { key: 'brow', values: [-1, -0.5, 0, 0.5, 1] }, y: { key: 'mouth', values: [1, 0.5, 0, -0.5, -1] } },
+    presets: [
+      { name: '開心', values: { brow: 0, mouth: 0.7, open: 0, eye: 1, face: 1 } },
+      { name: '大笑', values: { brow: 0.2, mouth: 1, open: 0.9, eye: 0.8, face: 1.1 } },
+      { name: '生氣', values: { brow: -1, mouth: -0.7, open: 0, eye: 0.9, face: 1 } },
+      { name: '難過', values: { brow: 1, mouth: -0.8, open: 0, eye: 1, face: 0.9 } },
+      { name: '驚訝', values: { brow: 0.6, mouth: 0, open: 1, eye: 1.5, face: 0.85 } },
+      { name: '奸笑', values: { brow: -1, mouth: 0.9, open: 0.3, eye: 0.8, face: 1.05 } },
+      { name: '擔心', values: { brow: 1, mouth: -0.1, open: 0.15, eye: 1.2, face: 0.95 } },
+    ],
+    describe(p) {
+      if (p.open > 0.6 && p.eye > 1.2 && Math.abs(p.mouth) < 0.4) return '驚訝';
+      const b = p.brow < -0.3 ? 0 : p.brow > 0.3 ? 2 : 1, m = p.mouth > 0.3 ? 0 : p.mouth < -0.3 ? 2 : 1;
+      return [['奸笑', '開心', '靦腆的笑'], ['不耐煩', '面無表情', '擔心'], ['生氣', '不開心', '難過']][m][b];
+    },
+    note: '表情名稱是照眉毛與嘴角落在哪一區直接貼的標籤，只是示意。',
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

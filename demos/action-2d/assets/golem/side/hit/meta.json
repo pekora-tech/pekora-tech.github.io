@@ -1,0 +1,23 @@
+{
+ "char": "golem",
+ "view": "side",
+ "action": "hit",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 264,
+ "frameH": 248,
+ "cols": 8,
+ "frames": 22,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 132,
+  "y": 232
+ },
+ "bbox": {
+  "x": 10,
+  "y": 8,
+  "w": 245,
+  "h": 224
+ }
+}

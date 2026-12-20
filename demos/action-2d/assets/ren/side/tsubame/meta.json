@@ -1,0 +1,23 @@
+{
+ "char": "ren",
+ "view": "side",
+ "action": "tsubame",
+ "facing": "right",
+ "sheet": "sheet.webp",
+ "frameW": 280,
+ "frameH": 328,
+ "cols": 8,
+ "frames": 26,
+ "fps": 12,
+ "loop": false,
+ "anchor": {
+  "x": 140,
+  "y": 314
+ },
+ "bbox": {
+  "x": 45,
+  "y": 8,
+  "w": 223,
+  "h": 307
+ }
+}

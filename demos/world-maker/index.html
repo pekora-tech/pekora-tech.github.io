@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+  <meta name="robots" content="noai, noimageai" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World Maker（展示版）</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./static.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./world/world.css" />
+    <link rel="stylesheet" href="./flow/compose-app.bundle.css" />
+  </head>
+  <body class="view-world">
+    <header class="top">
+      <div class="top-brand">
+        <div class="top-title-row">
+          <h1><span class="title-world">World Maker</span><span class="title-advanced">World Maker 工作台</span></h1>
+          <span class="badge static-badge">展示版</span>
+          <span class="world-tagline">不只生成 3D：AI 寫的是功能，每樣東西都能操作</span>
+        </div>
+        <p class="sub">許願製積木 · React Flow 組圖 · Claude CLI · Ollama embedding</p>
+      </div>
+      <div class="top-right">
+        <span id="ai-status" class="badge">AI …</span>
+        <span id="embed-status" class="badge">Embed …</span>
+        <span class="badge badge-version">v0.3</span>
+        <button type="button" id="btn-toggle-view" class="ghost sm">進階</button>
+      </div>
+    </header>
+
+    <section id="world" class="world-shell" aria-label="世界">
+      <aside id="world-chat" class="world-chat">
+        <div class="world-pane-head">
+          <h2>對話</h2>
+        </div>
+        <div id="world-chat-log" class="world-chat-log"></div>
+        <div class="world-chat-compose">
+          <textarea
+            id="world-chat-input"
+            rows="1"
+            placeholder="想要什麼？例如：一盞關掉兩秒內再開會閃的燈"
+          ></textarea>
+          <button type="button" id="world-chat-send">送出</button>
+        </div>
+      </aside>
+      <div id="world-objects" class="world-objects">
+        <div class="world-3d-wrap">
+          <div id="world-room-pills" class="world-room-pills" role="group" aria-label="房間視角"></div>
+          <div id="world-3d" class="world-3d"></div>
+        </div>
+        <div class="world-list-wrap">
+          <div class="world-subtabs" role="tablist">
+            <button type="button" id="world-tab-objects" class="world-subtab active" data-subtab="world">世界裡 0</button>
+            <button type="button" id="world-tab-parts" class="world-subtab" data-subtab="parts">零件 0</button>
+          </div>
+          <div id="world-list" class="world-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="bricks">① 積木工作台</button>
+      <button type="button" class="tab" data-tab="compose">② 組合物件</button>
+      
+      <button type="button" class="tab" data-tab="play">④ 試跑 / 房間</button>
+    </nav>
+
+    <main>
+      <!-- ═══════════ 積木 ═══════════ -->
+      <section id="tab-bricks" class="tab-panel active">
+        <div id="static-wishes" class="static-wishes"></div>
+        <div class="split">
+          <aside class="side">
+            <div class="side-head">
+              <h2>Nodes</h2>
+              <button type="button" id="btn-refresh-nodes" class="ghost sm">重新整理</button>
+            </div>
+            <div id="node-list" class="file-list"></div>
+            <div class="side-actions">
+              <label class="field tight">
+                <span>許願（中文 OK，不是檔名）</span>
+                <textarea id="wish-text" class="code-sm wish" rows="4" placeholder="例：我需要一個新型燈泡，可調亮度 0~1，沒電顯示全暗"></textarea>
+              </label>
+              <p class="hint side-hint">命名 + 寫 .mjs 交給 AI；會先用 embedding 找相似物件。</p>
+              <button type="button" id="btn-wish">許願製作</button>
+              <pre id="wish-similar" class="code side-code">相似：—</pre>
+            </div>
+          </aside>
+
+          <div class="editor-pane">
+            <div class="toolbar">
+              <div>
+                <strong id="editor-kind">—</strong>
+                <span id="editor-meta" class="muted"></span>
+              </div>
+              <div class="toolbar-actions">
+                <button type="button" id="btn-save-node">儲存 .mjs</button>
+                <button type="button" id="btn-reload" class="ghost">熱重載</button>
+              </div>
+            </div>
+            <textarea id="node-source" spellcheck="false" class="code-editor" placeholder="選擇左側積木…"></textarea>
+
+            <div class="subgrid">
+              <div class="card mini">
+                <h3>單點 tick 試跑</h3>
+                <label class="field">
+                  <span>inputs JSON</span>
+                  <textarea id="tick-inputs" class="code-sm">{ "power_in": true }</textarea>
+                </label>
+                <label class="field">
+                  <span>params JSON</span>
+                  <textarea id="tick-params" class="code-sm">{ "label": "測試" }</textarea>
+                </label>
+                <button type="button" id="btn-tick">執行 tick</button>
+                <pre id="tick-out" class="code">—</pre>
+              </div>
+
+              <div class="card mini">
+                <h3>AI 助手</h3>
+                <p class="hint">全站統一右下角 floating 對話。本頁會帶入目前積木 kind，可改 .mjs 或拆新件。</p>
+                <button type="button" id="btn-open-ai-node" class="ghost">開啟 AI（焦點＝目前積木）</button>
+                <pre id="ai-node-log" class="code">—</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ 組圖（React Flow） ═══════════ -->
+      <section id="tab-compose" class="tab-panel">
+        <div class="split compose-split">
+          <aside class="side">
+            <div class="side-head">
+              <h2>Graphs</h2>
+              <button type="button" id="btn-refresh-graphs" class="ghost sm">重新整理</button>
+            </div>
+            <div id="graph-list" class="file-list"></div>
+            <div class="side-actions">
+              <label class="field tight">
+                <span>許願組圖（中文 OK）</span>
+                <textarea id="wish-graph-text" class="code-sm wish" rows="4" placeholder="例：用開關、燈座、燈泡組成可受 {{開燈}} 控制的桌燈"></textarea>
+              </label>
+              <label class="field tight">
+                <span>graph id（可空，交給 AI 命名）</span>
+                <input id="new-graph-id" type="text" placeholder="可空 / 或指定 my-lamp" />
+              </label>
+              <p class="hint side-hint">空白圖起始 → Claude 只拿現有積木組合 → React Flow 顯示。組不出來會列缺件（未來可自動產零件）。你也可從下方拖零件自己組。</p>
+              <button type="button" id="btn-wish-graph">許願組圖</button>
+              <button type="button" id="btn-new-graph" class="ghost">只建空白圖</button>
+              <pre id="wish-graph-similar" class="code side-code">相似：—</pre>
+            </div>
+            <h3 class="side-sub">可用零件（拖到畫布自己組）</h3>
+            <div id="palette" class="palette"></div>
+          </aside>
+
+          <div class="editor-pane compose-pane">
+            <div class="toolbar">
+              <div>
+                <strong id="graph-title">—</strong>
+                <span class="muted">React Flow · 拖零件接線 · 存 JSON</span>
+              </div>
+              <div class="toolbar-actions">
+                <button type="button" id="btn-save-graph">儲存圖</button>
+                <button type="button" id="btn-run-compose">試跑此圖</button>
+                <button type="button" id="btn-toggle-json" class="ghost">JSON</button>
+              </div>
+            </div>
+
+            <div id="compose-status" class="compose-status hidden" role="status"></div>
+            <div id="flow-root" class="flow-root" aria-label="graph canvas"></div>
+
+            <details id="graph-json-panel" class="json-panel">
+              <summary>圖 JSON（與畫布雙向同步於儲存／開啟）</summary>
+              <textarea id="graph-source" spellcheck="false" class="code-editor graph"></textarea>
+              <div class="row">
+                <button type="button" id="btn-apply-json" class="ghost sm">JSON → 畫布</button>
+              </div>
+            </details>
+
+            <div class="subgrid">
+              <div class="card mini">
+                <h3>圖試跑 inputs</h3>
+                <label class="field">
+                  <span>inputs JSON</span>
+                  <textarea id="compose-inputs" class="code-sm">{ "enabled": true, "power": true, "bulb_ok": true }</textarea>
+                </label>
+                <label class="field">
+                  <span>intent 標記</span>
+                  <input id="compose-intent" type="text" placeholder="{{開燈:true}}" />
+                </label>
+                <pre id="compose-out" class="code">—</pre>
+              </div>
+              <div class="card mini">
+                <h3>AI 助手</h3>
+                <p class="hint">全站統一 floating 對話。本頁會帶入目前 graph；也可在下方寫一句快速改圖。</p>
+                <label class="field">
+                  <span>快速指示（送進 floating）</span>
+                  <textarea id="ai-graph-instruction" class="code-sm" rows="3" placeholder="例：在 sw 與 sock 之間加 const 固定 bulb_ok=true"></textarea>
+                </label>
+                <div class="row">
+                  <button type="button" id="btn-ai-compose">用 AI 改目前圖</button>
+                  <button type="button" id="btn-open-ai-compose" class="ghost">開啟 AI</button>
+                </div>
+                <pre id="ai-graph-log" class="code">—</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ Embedding ═══════════ -->
+      <section id="tab-embed" class="tab-panel">
+        <div class="grid-2">
+          <div class="card span-2">
+            <h2>Ollama 連線設定</h2>
+            <p class="hint">設定 Ollama base URL 並儲存（存於 <code>worldmaker.config.json</code>，重啟仍在）。預設本機 localhost。</p>
+            <div class="row">
+              <label class="field">
+                <span>站台預設</span>
+                <select id="ollama-preset">
+                  <option value="localhost">本機 localhost（預設）</option>
+                  <option value="custom">自訂…</option>
+                </select>
+              </label>
+              <label class="field grow">
+                <span>Base URL</span>
+                <input id="ollama-base" type="text" placeholder="http://localhost:11434" />
+              </label>
+              <button type="button" id="btn-ollama-save">測試並儲存</button>
+            </div>
+            <p id="ollama-conn-status" class="hint">—</p>
+            <div class="row">
+              <label class="field grow">
+                <span>對話模型（GET 自 Ollama；暫未接對話，保留未來）</span>
+                <select id="ollama-chat-model"><option value="">—（未指定）</option></select>
+              </label>
+            </div>
+            <div class="embed-install">
+              <p class="hint">
+                Embedding 模型：<code id="embed-model-name">nomic-embed-text-v2-moe:latest</code>
+                （<span id="embed-model-dim">768</span> 維）。換電腦時先裝 Ollama 再拉此模型：
+              </p>
+              <pre id="embed-install-cmd" class="code">ollama pull nomic-embed-text-v2-moe</pre>
+              <button type="button" id="btn-copy-install" class="ghost sm">複製安裝指令</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Ollama Embedding</h2>
+            <p class="hint">
+              <code id="embed-endpoint">—</code>
+              · 模型 <code id="embed-model">nomic-embed-text-v2-moe:latest</code>
+            </p>
+            <div class="row">
+              <button type="button" id="btn-embed-rebuild">重建索引（全 catalog → vector → k-means）</button>
+              <button type="button" id="btn-embed-refresh" class="ghost">重新整理狀態</button>
+            </div>
+            <pre id="embed-summary" class="code">—</pre>
+          </div>
+          <div class="card">
+            <h2>語意搜尋 / 分類</h2>
+            <label class="field">
+              <span>查詢（可中文）</span>
+              <input id="embed-query" type="text" placeholder="可調光的燈泡、電力開關…" />
+            </label>
+            <button type="button" id="btn-embed-search">搜尋相似物件</button>
+            <pre id="embed-search-out" class="code">—</pre>
+          </div>
+          <div class="card span-2">
+            <h2>分群結果</h2>
+            <div id="cluster-view" class="cluster-view"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════ 試跑 / 房間 ═══════════ -->
+      <section id="tab-play" class="tab-panel">
+        <div class="play-layout">
+          <div class="card play-room-card">
+            <div class="play-room-head">
+              <div>
+                <h2>房間 3D（L4 · 地＝物之組合）</h2>
+                <div id="room-meta" class="meta"></div>
+              </div>
+              <div class="room-toolbar">
+                <select id="room-select" title="切換房間 plan"></select>
+                <button id="btn-save-room" class="ghost">儲存房間</button>
+              </div>
+              <p class="hint play-room-hint">
+                Three.js · React Three Fiber · 拖曳擺放物件 · 試跑結果會反映燈光 ·
+                地板／牆＝structure 物件 · home＝房間實例組合（ref）
+              </p>
+            </div>
+            <div id="room-3d" class="room-3d" aria-label="3D room canvas"></div>
+            <div id="room-list" class="room-list"></div>
+          </div>
+          <div class="card play-run-card">
+            <h2>組裝案例試跑</h2>
+            <label class="field">
+              <span>案例（可切換）</span>
+              <select id="play-case">
+                <option value="desk-lamp">桌燈 desk-lamp（單開關 · intent）</option>
+                <option value="twin-lamp">雙頭燈 twin-lamp（共用幹線 · 雙開關）</option>
+                <option value="game-console-set">遊戲主機組 game-console-set（幹線 · PS5＋手把 → 電視）</option>
+              </select>
+            </label>
+            <p id="play-case-hint" class="hint"><code>{{開燈:true}}</code> → switch → socket → bulb</p>
+            <div id="play-controls" class="controls">
+              <label class="toggle case-desk"><input type="checkbox" id="inp-enabled" /><span>開燈</span></label>
+              <label class="toggle case-twin"><input type="checkbox" id="inp-left" /><span>左燈</span></label>
+              <label class="toggle case-twin"><input type="checkbox" id="inp-right" /><span>右燈</span></label>
+              <label class="toggle case-console"><input type="checkbox" id="inp-mains" checked /><span>總開關</span></label>
+              <label class="toggle case-console"><input type="checkbox" id="inp-console-on" /><span>開機</span></label>
+              <label class="toggle case-console"><input type="checkbox" id="inp-pressed" /><span>手把</span></label>
+              <label class="toggle case-console"><input type="checkbox" id="inp-device-ok" checked /><span>裝置就位</span></label>
+              <label class="toggle"><input type="checkbox" id="inp-power" checked /><span>電力</span></label>
+              <label class="toggle case-desk"><input type="checkbox" id="inp-bulb" checked /><span>燈泡就位</span></label>
+            </div>
+            <label class="field">
+              <span>意圖</span>
+              <input id="inp-intent" type="text" placeholder="{{開燈:true}}" />
+            </label>
+            <div class="row">
+              <button type="button" id="btn-run">執行</button>
+              <button type="button" id="btn-intent" class="ghost">套用意圖範例</button>
+              <button type="button" id="btn-open-case-graph" class="ghost">在組圖開啟</button>
+            </div>
+            <div id="lamp-viz" class="lamp-viz" data-lit="false" data-case="desk-lamp">
+              <div class="chain" id="play-chain">
+                <div class="node-chip" data-id="intent">intent</div>
+                <span class="arrow">→</span>
+                <div class="node-chip" data-id="sw">switch</div>
+                <span class="arrow">→</span>
+                <div class="node-chip" data-id="sock">socket</div>
+                <span class="arrow">→</span>
+                <div class="node-chip" data-id="bulb">bulb</div>
+              </div>
+              <div class="bulb-glow">
+                <div class="bulb-icon" id="bulb-icon">💡</div>
+                <div id="light-label">light: —</div>
+              </div>
+            </div>
+            <pre id="out-json" class="code">—</pre>
+          </div>
+          <div class="card span-2">
+            <h2>Catalog</h2>
+            <div id="catalog" class="catalog"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- 統一 floating AI -->
+    <button type="button" id="btn-fab-ai" class="fab-ai" title="AI 助手" aria-label="開啟 AI 助手">AI</button>
+    <div id="ai-float" class="ai-float hidden" aria-hidden="true">
+      <div class="ai-float-head">
+        <div class="ai-float-title">
+          <strong>AI 助手</strong>
+          <span id="ai-float-ctx" class="muted">—</span>
+          <span id="ai-float-session" class="muted"></span>
+        </div>
+        <div class="ai-float-head-actions">
+          <button type="button" id="btn-float-new" class="ghost sm">新對話</button>
+          <button type="button" id="btn-float-close" class="ghost sm" aria-label="關閉">×</button>
+        </div>
+      </div>
+      <div id="ai-float-log" class="chat-log ai-float-log">
+        <div class="chat-empty">全站統一對話。到哪一頁就帶哪頁 context；從房間倒推會列清單並回①生產零件。</div>
+      </div>
+      <div id="ai-float-plan" class="ai-float-plan hidden"></div>
+      <div class="ai-float-compose">
+        <textarea
+          id="ai-float-input"
+          rows="3"
+          placeholder="例：增加一間電玩遊戲室（從④倒推缺件）／把目前開關拆出 debounce…"
+        ></textarea>
+        <button type="button" id="btn-float-send">送出</button>
+      </div>
+    </div>
+
+    <footer class="foot">
+      AI 只經 Claude Code CLI 改檔；執行期永遠是機械 engine。右下角 floating 為統一入口。
+    </footer>
+    <script src="./static-server.js"></script>
+    <script type="module" src="./app.js"></script>
+    <!-- flow bundle is lazy-imported by app.js -->
+  </body>
+</html>

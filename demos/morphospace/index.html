@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta name="robots" content="noai, noimageai" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>形態空間 Morphospace</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="shared/morpho.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div class="titles">
+      <h1>形態空間 Morphospace</h1>
+      <p>用幾個數字描述一種形狀，把這些數字當座標攤開，就得到一張「所有可能形狀」的地圖。自然界實際出現的，往往只佔其中一小塊。</p>
+      <p class="how">共 18 頁。每一頁先看 5×5 矩陣（兩個參數攤成橫軸與縱軸），點任一格進單一檢視，再用滑桿與預設慢慢走。單一檢視的網址可以直接分享。</p>
+    </div>
+  </header>
+  <section class="group">
+    <h2>生物的形狀</h2>
+    <p>殼、樹、花、魚、蛋：幾個生長規則的數字，就排得出一整個類群。</p>
+  </section>
+  <div class="gallery">
+    <a class="tile" href="Raup/interactive_visual_im_caa8c617422b7c3f.html">
+      <h3>Raup 貝殼</h3>
+      <p>對數螺旋掃出螺殼：鸚鵡螺、錐螺、鮑魚都是同一條式子。</p>
+      <span class="mono axes">W · D · T　3D</span>
+    </a>
+    <a class="tile" href="Honda/index.html">
+      <h3>Honda 樹形分枝</h3>
+      <p>每根枝條分成兩根，分枝角與長度比決定是針葉樹、闊葉樹還是珊瑚。</p>
+      <span class="mono axes">θ₁ θ₂ · R₁ R₂ · φ　3D</span>
+    </a>
+    <a class="tile" href="Phyllotaxis/index.html">
+      <h3>葉序螺旋</h3>
+      <p>向日葵種子的排列。發散角離黃金角 0.5° 就散掉。</p>
+      <span class="mono axes">α · e · n</span>
+    </a>
+    <a class="tile" href="Gielis/index.html">
+      <h3>Gielis 超級公式</h3>
+      <p>一條極座標式子畫出海星、花、矽藻與多邊形。</p>
+      <span class="mono axes">m · n₁ n₂ n₃</span>
+    </a>
+    <a class="tile" href="Thompson/index.html">
+      <h3>Thompson 座標變形</h3>
+      <p>把魚畫在方格紙上，再拉伸、剪切、彎曲這張紙。</p>
+      <span class="mono axes">k · γ · a · b</span>
+    </a>
+    <a class="tile" href="Egg/index.html">
+      <h3>鳥蛋</h3>
+      <p>不對稱度與橢圓度兩個數字，從貓頭鷹的圓蛋排到海鴉的尖蛋。</p>
+      <span class="mono axes">A · E</span>
+    </a>
+    <a class="tile" href="Ivy/index.html">
+      <h3>藤蔓</h3>
+      <p>遊戲場景裡爬滿拱門的藤蔓：貼著石頭爬，探出去就下垂、捲起來。</p>
+      <span class="mono axes">附著 · 捲曲 · 分枝　即時</span>
+    </a>
+    <a class="tile" href="Biomorph/index.html">
+      <h3>Biomorph 人擇演化</h3>
+      <p>九個基因、九維空間，攤不開就用走的：每代挑一個子代繼續繁殖。</p>
+      <span class="mono axes">9 個基因</span>
+    </a>
+  </div>
+  <section class="group">
+    <h2>物理與化學的圖樣</h2>
+    <p>沒有基因也有形態空間：擴散、振動、結冰與重力。</p>
+  </section>
+  <div class="gallery">
+    <a class="tile" href="Turing/index.html">
+      <h3>Turing 斑紋</h3>
+      <p>反應擴散即時模擬：整張畫布就是 F–k 參數地圖，斑點、迷宮、分裂的細胞各據一方。</p>
+      <span class="mono axes">F · k　WebGL2</span>
+    </a>
+    <a class="tile" href="Chladni/index.html">
+      <h3>Chladni 沙紋</h3>
+      <p>不只生物有形態空間：振動方板上的沙子，座標是兩個方向的波數。</p>
+      <span class="mono axes">m · n · c</span>
+    </a>
+    <a class="tile" href="Snowflake/index.html">
+      <h3>雪花</h3>
+      <p>六角格上的水氣擴散與結冰：25 片雪花同時長，從細枝到六角板。</p>
+      <span class="mono axes">β · γ · α　即時</span>
+    </a>
+    <a class="tile" href="Galaxy/index.html">
+      <h3>Hubble 星系</h3>
+      <p>天文學的形態地圖：核球、旋臂捲繞角與棒，排出音叉圖。</p>
+      <span class="mono axes">B · i · m · b　3D</span>
+    </a>
+  </div>
+  <section class="group">
+    <h2>規則與行為</h2>
+    <p>座標是規則本身，「形狀」是它跑出來的行為。</p>
+  </section>
+  <div class="gallery">
+    <a class="tile" href="Swarm/index.html">
+      <h3>Couzin 群游</h3>
+      <p>形狀也可以是運動方式：魚群在亂轉、環游與平行群游之間切換。</p>
+      <span class="mono axes">Δrₒ · Δrₐ　即時</span>
+    </a>
+    <a class="tile" href="Life/index.html">
+      <h3>生命遊戲</h3>
+      <p>會無限增生的滑翔機槍，以及出生／存活條件張開的整個規則空間。</p>
+      <span class="mono axes">B · S　即時</span>
+    </a>
+  </div>
+  <section class="group">
+    <h2>數學與人眼</h2>
+    <p>純數學的形狀空間，以及人怎麼看形狀。</p>
+  </section>
+  <div class="gallery">
+    <a class="tile" href="Knot/index.html">
+      <h3>環面紐結</h3>
+      <p>繩子繞甜甜圈 p 圈、穿洞 q 圈：兩個整數就是一張紐結的地圖。</p>
+      <span class="mono axes">p · q　3D</span>
+    </a>
+    <a class="tile" href="Julia/index.html">
+      <h3>Julia 集合</h3>
+      <p>每個複數 c 一個形狀；這個形態空間的地圖就是 Mandelbrot 集合。</p>
+      <span class="mono axes">Re c · Im c</span>
+    </a>
+    <a class="tile" href="Attractor/index.html">
+      <h3>Clifford 吸子</h3>
+      <p>兩行三角函數反覆代入：混沌的絲綢與只剩幾個點的規則軌道交錯。</p>
+      <span class="mono axes">a · b · c · d</span>
+    </a>
+    <a class="tile" href="Chernoff/index.html">
+      <h3>Chernoff 臉譜</h3>
+      <p>把數字畫成臉：眉毛與嘴角兩個軸就排出開心、生氣、難過、奸笑。</p>
+      <span class="mono axes">眉 · 嘴 · 眼 · 臉</span>
+    </a>
+  </div>
+</div>
+</body>
+</html>

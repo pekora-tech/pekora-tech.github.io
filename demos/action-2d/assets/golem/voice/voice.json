@@ -1,0 +1,45 @@
+{
+ "source": "assets/golem/side/voice_set1/clip_s951_turbo.mp4",
+ "lines": {
+  "roar": {
+   "file": "roar.mp3",
+   "duration": 0.889,
+   "start": 0.81,
+   "dur": 0.794,
+   "peakDb": 0.0,
+   "pitchHz": 604
+  },
+  "attack": {
+   "file": "attack.mp3",
+   "duration": 0.822,
+   "start": 1.994,
+   "dur": 0.727,
+   "peakDb": -0.1,
+   "pitchHz": 83
+  },
+  "attack2": {
+   "file": "attack2.mp3",
+   "duration": 0.775,
+   "start": 2.948,
+   "dur": 0.68,
+   "peakDb": -0.2,
+   "pitchHz": 604
+  },
+  "hurt": {
+   "file": "hurt.mp3",
+   "duration": 0.614,
+   "start": 3.863,
+   "dur": 0.519,
+   "peakDb": -0.2,
+   "pitchHz": null
+  },
+  "death": {
+   "file": "death.mp3",
+   "duration": 1.334,
+   "start": 4.812,
+   "dur": 1.239,
+   "peakDb": -1.1,
+   "pitchHz": 80
+  }
+ }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>葉序螺旋｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Vogel (1979) 的葉序模型：第 n 顆種子放在角度 n·α、半徑 n^e 的位置。
+// α 只要離黃金角（137.508°）一點點，緊密的排列就散成輻條或螺旋空隙。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const GOLDEN = 180 * (3 - Math.sqrt(5));
+
+  function draw(ctx, w, h, p, view) {
+    const N = view.cell ? Math.min(p.n, 260) : p.n;
+    const a = (p.angle * Math.PI) / 180, e = p.e;
+    // 每顆種子分到的面積 ∝ r·dr/dn ∝ e·n^(2e−1)，種子半徑取它的平方根 → 剛好互相貼著
+    const size = (n) => 1.05 * Math.sqrt(e * Math.pow(n, 2 * e - 1));
+    const R = Math.pow(N, e) + size(N);
+    const s = (Math.min(w, h) * 0.47) / R;
+    const dark = view.colors.dark;
+    for (let n = N; n >= 1; n--) {
+      const r = Math.pow(n, e) * s, th = n * a;
+      const x = w / 2 + r * Math.cos(th), y = h / 2 - r * Math.sin(th);
+      const rad = Math.max(0.5, size(n) * s);
+      const hue = p.k > 0 ? 28 + (300 * (n % p.k)) / p.k : 48 - 30 * (n / N);
+      const light = (dark ? 62 : 48) - 14 * (n / N);
+      ctx.fillStyle = `hsl(${hue},${p.k > 0 ? 55 : 60}%,${light}%)`;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, 6.2832);
+      ctx.fill();
+    }
+  }
+
+  M.app({
+    title: '葉序螺旋',
+    subtitle: '種子一顆接一顆長出來，每顆比前一顆多轉發散角 <i>α</i>。向日葵、松果、多肉的螺旋都在這張圖上，差別只有幾個數字',
+    params: [
+      { key: 'angle', sym: 'α', label: '<i>α</i> 發散角', min: 90, max: 180, step: 0.1, value: 137.5, hint: '黃金角 ≈ 137.5°；試試只差 0.5°' },
+      { key: 'n', sym: 'n', label: '<i>n</i> 種子數', min: 30, max: 2000, step: 10, value: 600, hint: '矩陣縮圖最多畫 260 顆' },
+      { key: 'e', sym: 'e', label: '<i>e</i> 向外生長指數', min: 0.5, max: 1, step: 0.01, value: 0.5, hint: '0.5 種子等大（向日葵）；越大外圈越大（松果、多肉）' },
+      { key: 'k', sym: 'k', label: '<i>k</i> 著色週期', min: 0, max: 55, step: 1, value: 13, hint: '設成 5、8、13、21、34 會浮現斜列線；0 為不分色' },
+    ],
+    matrix: { x: { key: 'angle', values: [120, 135, 137.5, 140, 144] }, y: { key: 'e', values: [0.5, 0.6, 0.7, 0.85, 1] } },
+    presets: [
+      { name: '向日葵', values: { angle: 137.5, n: 1400, e: 0.5, k: 21 } },
+      { name: '雛菊', values: { angle: 137.5, n: 320, e: 0.56, k: 13 } },
+      { name: '松果', values: { angle: 137.5, n: 130, e: 0.8, k: 8 } },
+      { name: '多肉蓮座', values: { angle: 137.5, n: 60, e: 1, k: 5 } },
+      { name: '差 0.5°', values: { angle: 137, n: 1400, e: 0.5, k: 0 } },
+      { name: '2/5 圈輻條', values: { angle: 144, n: 500, e: 0.5, k: 5 } },
+    ],
+    describe(p) {
+      if (Math.abs(p.angle - GOLDEN) < 0.26) return '黃金角：排列最緊密，沒有空隙';
+      // 發散角接近「分子/分母 圈」這種簡單分數時，種子會排成直線輻條
+      for (let q = 2; q <= 9; q++) {
+        for (let m = 1; m < q; m++) {
+          if (Math.abs(p.angle - (360 * m) / q) < 0.16) return `接近 ${m}/${q} 圈：排成 ${q} 條輻條，中間全是空隙`;
+        }
+      }
+      return '偏離黃金角：出現螺旋狀的空隙';
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

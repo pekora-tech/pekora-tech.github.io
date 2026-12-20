@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生命遊戲｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+<style>
+  canvas.world { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 16px; background: #0c1016; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+  .cell canvas { image-rendering: pixelated; }
+  .bits { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bits .lead { color: var(--dim); font-size: 13px; min-width: 9em; }
+  .bits .chip { padding: 5px 0; width: 38px; text-align: center; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Conway 的生命遊戲 (1970)：方格上每格只看周圍八格，「剛好 3 個鄰居就出生、2 或 3 個鄰居就存活」，寫成 B3/S23。
+// Conway 懸賞 50 美元問「有沒有會無限長大的圖形」，同年 Gosper 的滑翔機槍給了答案；
+// 之後有人在裡面造出邏輯閘、計算機與會自我複製的圖形，所以它常被拿來說明簡單規則能長出複雜。
+// 把出生條件 B 與存活條件 S 的每個鄰居數都當成開關，就是一整個規則空間；有趣的規則只佔一小塊。
+// 網址可以帶 #rule=B36/S23&seed=replicator&gens=200（gens：開啟時先快轉幾代）。
+(function () {
+  'use strict';
+  const M = Morpho, el = M.el;
+  const ALIVE = [245, 214, 148], TRAIL = [41, 107, 120], DEAD = [12, 16, 22];
+  const mask = (ds) => [...ds].reduce((m, d) => m | (1 << +d), 0);
+  const digits = (m) => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => (m >> i) & 1).join('');
+  const ruleText = (B, S) => `B${digits(B)}/S${digits(S)}`;
+  const NAMES = {
+    'B3/S23': 'Life（Conway 生命遊戲）', 'B36/S23': 'HighLife', 'B2/S': 'Seeds', 'B3678/S34678': 'Day & Night',
+    'B3/S12345': 'Maze', 'B3/S012345678': 'Life without Death', 'B1357/S1357': 'Replicator', 'B368/S245': 'Morley',
+    'B35678/S5678': 'Diamoeba', 'B4678/S35678': 'Anneal', 'B3/S45678': 'Coral', 'B34/S34': '34 Life', 'B36/S125': '2×2',
+  };
+  const PATTERNS = {
+    gun: [
+      '........................O...........', '......................O.O...........', '............OO......OO............OO',
+      '...........O...O....OO............OO', 'OO........O.....O...OO..............', 'OO........O...O.OO....O.O...........',
+      '..........O.....O.......O...........', '...........O...O....................', '............OO......................',
+    ],
+    rpent: ['.OO', 'OO.', '.O.'],
+    replicator: ['..OOO', '.O..O', 'O...O', 'O..O.', 'OOO..'],
+  };
+
+  // --- sim ---
+  function make(w, h) {
+    return { w, h, a: new Uint8Array(w * h), b: new Uint8Array(w * h), heat: new Uint8Array(w * h), gen: 0, pop: 0, hist: [], still: false, border: false };
+  }
+  // kind：soup（整片 30% 隨機）、half（整片一半一半）、blob（中央一小團隨機）或 PATTERNS 裡的名字；soup 可以傳入事先產生的同一鍋湯
+  function seed(g, kind, soup) {
+    g.a.fill(0); g.heat.fill(0); g.gen = 0; g.hist = []; g.still = false;
+    g.border = kind === 'gun'; // 滑翔機槍：邊界吸收，飛出去的滑翔機才不會繞回來打壞槍
+    const { w, h, a } = g, cx = w >> 1, cy = h >> 1;
+    if (kind === 'soup' || kind === 'half') for (let i = 0; i < a.length; i++) a[i] = soup ? soup[i] : Math.random() < (kind === 'half' ? 0.5 : 0.3) ? 1 : 0;
+    else if (kind === 'blob') { for (let y = -6; y < 6; y++) for (let x = -6; x < 6; x++) a[(cy + y) * w + cx + x] = Math.random() < 0.5 ? 1 : 0; }
+    else {
+      const rows = PATTERNS[kind], ox = kind === 'gun' ? 8 : cx - (rows[0].length >> 1), oy = kind === 'gun' ? 8 : cy - (rows.length >> 1);
+      rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'O') a[(oy + y) * w + ox + x] = 1; }));
+    }
+    g.pop = a.reduce((s, v) => s + v, 0);
+  }
+  function step(g, B, S) {
+    const { w, h, a, b, heat, border } = g;
+    let pop = 0, sum = 0;
+    for (let y = 0; y < h; y++) {
+      const r = y * w, u = ((y || h) - 1) * w, d = ((y + 1) % h) * w;
+      for (let x = 0; x < w; x++) {
+        const l = (x || w) - 1, k = (x + 1) % w, i = r + x;
+        const n = a[u + l] + a[u + x] + a[u + k] + a[r + l] + a[r + k] + a[d + l] + a[d + x] + a[d + k];
+        let v = ((a[i] ? S : B) >> n) & 1;
+        if (border && (x < 3 || y < 3 || x >= w - 3 || y >= h - 3)) v = 0;
+        b[i] = v;
+        if (v) {
+          pop++; heat[i] = 255;
+          // 每個位置先各自打散再相加，當作整張盤面的指紋
+          let k2 = Math.imul(i ^ (i >>> 7), 2654435761); k2 ^= k2 >>> 15;
+          sum = (sum + Math.imul(k2, 2246822519)) >>> 0;
+        }
+        else if (heat[i]) heat[i] = heat[i] === 255 ? 190 : heat[i] > 10 ? heat[i] - 10 : 0; // 剛死的格子留一道慢慢淡掉的痕跡
+      }
+    }
+    g.a = b; g.b = a; g.pop = pop; g.gen++;
+    // 和前 12 代的任何一代長得一樣，就是靜止或進入短週期
+    g.still = g.hist.includes(sum + ':' + pop);
+    g.hist.push(sum + ':' + pop);
+    if (g.hist.length > 12) g.hist.shift();
+  }
+  // --- end sim ---
+
+  const off = document.createElement('canvas');
+  function render(g, ctx, w, h) {
+    off.width = g.w; off.height = g.h;
+    const o = off.getContext('2d'), img = o.createImageData(g.w, g.h), d = img.data;
+    for (let i = 0, j = 0; i < g.a.length; i++, j += 4) {
+      const c = g.a[i] ? ALIVE : null, t = (g.heat[i] / 255) * 0.85;
+      for (let k = 0; k < 3; k++) d[j + k] = c ? c[k] : DEAD[k] + (TRAIL[k] - DEAD[k]) * t;
+      d[j + 3] = 255;
+    }
+    o.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, w, h);
+  }
+
+  // ---- 狀態 ----
+  const MX = { B: ['3', '36', '368', '2', '3678'], S: ['23', '12345', '34678', '', '012345678'] };
+  const presets = [
+    { name: '滑翔機槍', rule: 'B3/S23', seed: 'gun', note: 'Gosper 1970：每 30 代射出一架滑翔機，無限增生' },
+    { name: 'Life 隨機湯', rule: 'B3/S23', seed: 'soup' },
+    { name: 'R 五連塊', rule: 'B3/S23', seed: 'rpent', note: '五個細胞，亂上一千多代才穩定' },
+    { name: 'HighLife 複製子', rule: 'B36/S23', seed: 'replicator', note: '多一個 B6，這個圖形就會複製自己' },
+    { name: 'Replicator', rule: 'B1357/S1357', seed: 'rpent', note: '任何圖形都會被複製' },
+    { name: 'Seeds', rule: 'B2/S', seed: 'blob', note: '沒有細胞活得過一代，卻從一小團炸開鋪滿整片' },
+    { name: 'Maze', rule: 'B3/S12345', seed: 'blob', note: '長成迷宮' },
+    { name: 'Life without Death', rule: 'B3/S012345678', seed: 'blob', note: '只生不死' },
+    { name: 'Coral', rule: 'B3/S45678', seed: 'blob', note: '慢慢長出珊瑚' },
+    { name: 'Day & Night', rule: 'B3678/S34678', seed: 'half', note: '黑白對調後規則不變' },
+    { name: 'Anneal', rule: 'B4678/S35678', seed: 'half', note: '像退火：黑白兩區的邊界越來越平滑' },
+  ];
+  const st = { B: mask('3'), S: mask('23'), seed: 'gun', speed: 20 };
+  let mode = 0, running = true;
+  const world = make(192, 128);
+  const soup = Uint8Array.from({ length: 48 * 48 }, () => (Math.random() < 0.3 ? 1 : 0));
+
+  // ---- 版面 ----
+  const page = M.page({
+    title: '生命遊戲',
+    subtitle: '每格只看周圍八格：幾個鄰居會出生（<i>B</i>）、幾個鄰居能存活（<i>S</i>）。Conway 選的 B3/S23 裡有會無限增生的滑翔機槍；把每個鄰居數都當成開關，就是一整個規則空間',
+    tabs: ['規則地圖', '單一檢視'],
+  });
+  const card = M.card(page.wrap, 'view');
+  const badge = el('span', { class: 'badge' }), pill = el('span', { class: 'pill mono' });
+  const grid = el('div', { class: 'matrix' }, el('span'));
+  MX.B.forEach((b) => grid.append(el('span', { class: 'mono lab', text: 'B' + b })));
+  const cells = [];
+  MX.S.forEach((s) => {
+    grid.append(el('span', { class: 'mono lab', text: 'S' + (s || '–') }));
+    MX.B.forEach((b) => {
+      const cv = el('canvas'), B = mask(b), S = mask(s);
+      const btn = el('button', { type: 'button', class: 'cell', 'aria-label': `${ruleText(B, S)}，點擊檢視` }, cv);
+      btn.addEventListener('click', () => { st.B = B; st.S = S; st.seed = 'soup'; setMode(1, true); });
+      grid.append(btn);
+      cells.push({ cv, B, S, g: make(48, 48) });
+    });
+  });
+  const canvas = el('canvas', { class: 'world', role: 'img', 'aria-label': '生命遊戲模擬' });
+  const hint = el('p', { class: 'hint' });
+  card.append(el('div', { class: 'topbar' }, badge, pill), grid, canvas, hint);
+
+  const deck = M.card(page.wrap, 'deck');
+  const chips = M.chips(deck, '預設：', presets, (it) => { [st.B, st.S] = parse(it.rule); st.seed = it.seed; setMode(1, true); });
+  const bitRow = (lead, key, from) => {
+    const row = el('div', { class: 'bits' }, el('span', { class: 'lead', text: lead }));
+    const btns = [];
+    for (let n = from; n <= 8; n++) {
+      const b = el('button', { type: 'button', class: 'chip', text: String(n) });
+      b.addEventListener('click', () => { st[key] ^= 1 << n; if (mode === 0) setMode(1, true); else refresh(); });
+      row.append(b);
+      btns.push([n, b]);
+    }
+    deck.append(row);
+    return () => btns.forEach(([n, b]) => { const on = !!((st[key] >> n) & 1); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  };
+  const syncB = bitRow('出生 B（鄰居數）', 'B', 1), syncS = bitRow('存活 S（鄰居數）', 'S', 0);
+  const sl = M.sliders(deck, [{ key: 'speed', sym: 'v', label: '速度', min: 1, max: 60, step: 1, value: st.speed, hint: '每秒幾代' }], st, () => {});
+  const mkBtn = (text, fn) => { const b = el('button', { type: 'button', class: 'btn', text }); b.addEventListener('click', fn); return b; };
+  const pause = mkBtn('暫停', () => { running = !running; pause.textContent = running ? '暫停' : '繼續'; });
+  deck.append(el('div', { class: 'foot' },
+    el('div', { class: 'chips' }, pause, mkBtn('走一代', () => { tick(); draw(); }), mkBtn('隨機湯', () => { st.seed = 'soup'; reseed(); }), mkBtn('中央一小團', () => { st.seed = 'blob'; reseed(); }), mkBtn('清空', () => { world.a.fill(0); world.heat.fill(0); world.pop = 0; world.border = false; draw(); }))));
+  deck.append(el('p', { class: 'note', html: '「生命遊戲裡能長出文明」是推想，不是已經觀察到的事。已經確定的是：滑翔機槍讓細胞數無限增加（1970），生命遊戲可以做任何計算（圖靈完備），也有人造出會自我複製的圖形。這裡不提供 B0（空白處每一步都會整片閃爍）。' }));
+
+  function parse(text) {
+    const m = /^B(\d*)\/S(\d*)$/.exec(text);
+    return m ? [mask(m[1]) & ~1, mask(m[2])] : [mask('3'), mask('23')];
+  }
+  function reseed() {
+    if (mode === 0) cells.forEach((c) => seed(c.g, 'soup', soup));
+    else seed(world, st.seed);
+    refresh();
+  }
+  function status(g) {
+    if (!g.pop) return '全滅';
+    if (g.still) return '靜止或短週期';
+    return '還在變化';
+  }
+  function refresh() {
+    syncB(); syncS(); sl.sync();
+    const rule = ruleText(st.B, st.S);
+    chips.mark((it) => mode === 1 && it.rule === rule && it.seed === st.seed);
+    if (mode === 0) {
+      badge.innerHTML = '<b>規則地圖</b>橫軸出生條件 B · 縱軸存活條件 S';
+      pill.textContent = '25 種規則 · 同一鍋隨機湯（三成活細胞）';
+      hint.textContent = '每一格從同一鍋隨機湯出發，只有規則不同 · 點任一格放大';
+    } else {
+      badge.innerHTML = `<b>單一檢視</b>${NAMES[rule] || '沒有名字的規則'}`;
+      hint.textContent = '在畫布上拖曳可以畫上活細胞 · 下面的 B、S 開關隨時可以改';
+    }
+    try { history.replaceState(null, '', mode === 1 ? `#rule=${rule}&seed=${st.seed}` : location.pathname + location.search); } catch (e) { /* 不影響使用 */ }
+    draw();
+  }
+  function setMode(m, restart) {
+    const changed = m !== mode;
+    mode = m;
+    page.setTab(m);
+    grid.hidden = m !== 0;
+    canvas.hidden = m !== 1;
+    if (changed || restart) reseed(); else refresh();
+  }
+  page.onTab = (m) => setMode(m, false);
+
+  function tick() {
+    if (mode === 0) cells.forEach((c) => step(c.g, c.B, c.S));
+    else step(world, st.B, st.S);
+  }
+  function draw() {
+    if (mode === 0) cells.forEach((c) => M.paint(c.cv, (ctx, w, h) => render(c.g, ctx, w, h)));
+    else {
+      M.paint(canvas, (ctx, w, h) => render(world, ctx, w, h));
+      pill.textContent = `${ruleText(st.B, st.S)} · 第 ${world.gen} 代 · 活細胞 ${world.pop} · ${status(world)}`;
+    }
+  }
+  let prev = 0, acc = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - prev) / 1000);
+    prev = now;
+    if (running) {
+      acc += dt * st.speed;
+      let n = Math.min(4, Math.floor(acc));
+      acc -= Math.floor(acc);
+      if (n) { while (n--) tick(); draw(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // 拖曳畫上活細胞
+  let painting = false;
+  const paintAt = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * world.w), y = Math.floor(((e.clientY - r.top) / r.height) * world.h);
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < world.w && Y < world.h) world.a[Y * world.w + X] = 1;
+    }
+    draw();
+  };
+  canvas.addEventListener('pointerdown', (e) => { painting = true; canvas.setPointerCapture(e.pointerId); paintAt(e); });
+  canvas.addEventListener('pointermove', (e) => { if (painting) paintAt(e); });
+  const stop = () => { painting = false; };
+  canvas.addEventListener('pointerup', stop);
+  canvas.addEventListener('pointercancel', stop);
+
+  new ResizeObserver(draw).observe(card);
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (q.get('rule')) {
+    [st.B, st.S] = parse(q.get('rule'));
+    if (['soup', 'half', 'blob'].includes(q.get('seed')) || PATTERNS[q.get('seed')]) st.seed = q.get('seed');
+    mode = 0; setMode(1, true);
+    for (let i = Math.min(20000, +q.get('gens') || 0); i > 0; i--) tick();
+    draw();
+  } else { mode = 1; setMode(0, true); }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,959 @@
+/* World Maker 簡易畫面（世界）：對話 ＋ 物件 */
+
+body.view-world {
+  --bg: #efe9df;
+  --panel: #f8f5ef;
+  --panel-2: #e5ddcf;
+  --line: rgba(28, 26, 23, 0.16);
+  --text: #1c1a17;
+  --muted: #5d574e;
+  --accent: #c4472f;
+  --off: #b9b1a3;
+  --glow: rgba(255, 186, 72, 0.6);
+
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body.view-world .top {
+  align-items: center;
+  padding: 0.6rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+body.view-world .title-world {
+  font-family: "Noto Serif TC", "Hiragino Mincho ProN", serif;
+}
+
+body.view-world button.ghost {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+body.view-world #world-chat-send {
+  background: var(--accent);
+  color: var(--panel);
+}
+
+.top-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+body.view-world .title-advanced { display: none; }
+body.view-advanced .title-world { display: none; }
+body.view-advanced .world-tagline { display: none; }
+
+.world-tagline {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 719px) {
+  .world-tagline {
+    display: none;
+  }
+}
+
+body.view-world .sub,
+body.view-world #ai-status,
+body.view-world #embed-status,
+body.view-world .badge-version,
+body.view-world nav.tabs,
+body.view-world main,
+body.view-world #btn-fab-ai,
+body.view-world #ai-float,
+body.view-world footer.foot {
+  display: none !important;
+}
+
+body.view-advanced .world-shell {
+  display: none !important;
+}
+
+.room3d-wrap.simple .room3d-canvas {
+  height: 100%;
+}
+
+/* ── 雙欄版面（桌機 ≥ 900px） ──────────────────────── */
+.world-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+}
+
+/* ── 左：對話 ────────────────────────────────────────── */
+.world-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.world-pane-head {
+  padding: 0.75rem 1rem 0.55rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+
+.world-pane-head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.world-chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.world-chat-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  margin-bottom: 0.2rem;
+}
+
+.world-chat-divider::before,
+.world-chat-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.world-chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.world-chat-turn.user {
+  align-items: flex-end;
+}
+
+.world-chat-turn.ai {
+  align-items: flex-start;
+}
+
+.world-chat-turn .chat-msg {
+  max-width: 88%;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.world-chat-turn .chat-msg.user {
+  background: var(--text);
+  color: var(--panel);
+  border: 1px solid var(--text);
+}
+
+.world-chat-turn .chat-msg.ai {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.world-chat-meta {
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 0 0.25rem;
+  line-height: 1.35;
+}
+
+.world-chat-action {
+  margin-top: 0.45rem;
+  font-size: 0.76rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(196, 71, 47, 0.08);
+  color: var(--accent);
+  border: 1px solid rgba(196, 71, 47, 0.35);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.world-chat-action:hover {
+  background: rgba(196, 71, 47, 0.16);
+  border-color: var(--accent);
+}
+
+.world-chat-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+
+.world-chat-compose textarea {
+  flex: 1;
+  resize: none;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.5rem 0.65rem;
+  min-height: 2.25rem;
+  overflow-y: auto;
+  transition: border-color 0.18s ease;
+}
+
+.world-chat-compose textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.world-chat-compose textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.world-chat-compose button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── 右：物件（3D ＋ 清單） ─────────────────────────── */
+.world-objects {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.world-3d-wrap {
+  position: relative;
+  height: 58vh;
+  min-height: 360px;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 50% 45%, #f7f2e9 0%, #e6ddcd 100%);
+  border-bottom: 1px solid var(--line);
+}
+
+.world-3d {
+  width: 100%;
+  height: 100%;
+}
+
+.world-room-pills {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.85rem;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.world-3d-wrap:has(.world-tour-btn) .world-room-pills {
+  max-width: calc(100% - 7.5rem);
+}
+
+.world-tour-btn {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.85rem;
+  z-index: 10;
+  cursor: pointer;
+}
+
+.world-pill {
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 4px rgba(28, 26, 23, 0.08);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.world-pill:hover {
+  filter: none;
+  background: var(--panel-2);
+  border-color: rgba(28, 26, 23, 0.32);
+}
+
+.world-pill.active {
+  background: var(--text);
+  color: var(--panel);
+  border-color: var(--text);
+}
+
+.world-pill.active:hover {
+  background: var(--text);
+}
+
+.world-list-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.world-subtabs {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+
+.world-subtab {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.world-subtab:hover {
+  color: var(--text);
+}
+
+.world-subtab.active {
+  background: var(--accent);
+  color: var(--panel);
+  border-color: var(--accent);
+}
+
+.world-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+/* 清單是可捲動的 flex 直排：列不能被壓扁 */
+.world-list > * {
+  flex-shrink: 0;
+}
+
+.world-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.world-group-title {
+  margin: 0 0 0.1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+.world-obj-row,
+.world-part-row {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.world-obj-row:hover,
+.world-part-row:hover {
+  border-color: rgba(28, 26, 23, 0.34);
+}
+
+.world-obj-row.selected {
+  border-color: var(--accent);
+  background: rgba(196, 71, 47, 0.06);
+}
+
+.world-obj-main,
+.world-part-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  cursor: pointer;
+}
+
+.world-obj-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.world-obj-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.world-obj-name,
+.world-part-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.world-obj-controls,
+.world-part-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+/* ── 行內開關 ────────────────────────────────────────── */
+.world-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.world-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.world-switch-track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #d8cfc0;
+  border: 1px solid var(--line);
+  transition: background 0.2s ease, border-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.world-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(28, 26, 23, 0.22);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.world-switch input:checked + .world-switch-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.world-switch input:checked + .world-switch-track::after {
+  transform: translateX(14px);
+  background: var(--panel);
+}
+
+.world-switch-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.world-switch.sm .world-switch-track {
+  width: 28px;
+  height: 16px;
+}
+
+.world-switch.sm .world-switch-track::after {
+  width: 10px;
+  height: 10px;
+}
+
+.world-switch.sm input:checked + .world-switch-track::after {
+  transform: translateX(12px);
+}
+
+.world-switch.sm .world-switch-label {
+  font-size: 0.74rem;
+}
+
+/* ── 按一下按鈕 & 循環段數 ────────────────────────────── */
+.world-momentary-btn {
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.08s ease;
+}
+
+.world-momentary-btn:hover {
+  background: rgba(196, 71, 47, 0.12);
+  border-color: rgba(196, 71, 47, 0.45);
+  color: var(--accent);
+}
+
+.world-momentary-btn:active {
+  transform: scale(0.95);
+}
+
+.world-cycle-mode {
+  font-size: 0.74rem;
+  color: var(--muted);
+  min-width: 2.1em;
+  text-align: center;
+}
+
+.world-cycle-mode.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ── 狀態點 ──────────────────────────────────────────── */
+.world-status-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--off);
+  border: 1px solid var(--line);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  flex-shrink: 0;
+}
+
+.world-status-dot.lit,
+.world-out-item.lit .world-status-dot {
+  background: #f2b53a;
+  border-color: #d9971a;
+  box-shadow: 0 0 8px var(--glow), 0 0 16px rgba(242, 181, 58, 0.42);
+}
+
+.world-part-outputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.world-out-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.world-bool-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--off);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.world-out-item.world-out-bool.lit {
+  color: #9b6406;
+  font-weight: 600;
+}
+
+.world-out-item.world-out-bool.lit .world-bool-dot {
+  background: #f2b53a;
+  box-shadow: 0 0 8px var(--glow);
+}
+
+/* ── 展開抽屜 ────────────────────────────────────────── */
+.world-drawer {
+  border-top: 1px solid var(--line);
+  background: rgba(229, 221, 207, 0.55);
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  animation: world-drawer-in 0.18s ease-out;
+}
+
+@keyframes world-drawer-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.world-drawer-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+}
+
+.world-drawer-label {
+  font-size: 0.74rem;
+  color: var(--muted);
+  min-width: 2.4rem;
+}
+
+.world-drawer-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.world-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.world-chip {
+  font-size: 0.73rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.world-chip.on {
+  background: rgba(196, 71, 47, 0.12);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(196, 71, 47, 0.14);
+}
+
+.world-obj-chain {
+  padding: 0 0.85rem 0.55rem;
+  cursor: pointer;
+}
+
+/* ── 零件試驗台 ──────────────────────────────────────── */
+.world-part-bench {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.world-bench-bulb {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: background 0.06s ease, border-color 0.06s ease, color 0.06s ease, box-shadow 0.06s ease;
+}
+
+.world-bench-bulb.lit {
+  background: radial-gradient(circle, rgba(242, 181, 58, 0.36) 0%, rgba(242, 181, 58, 0.14) 70%);
+  border-color: #f2b53a;
+  color: #b47306;
+  box-shadow: 0 0 16px rgba(242, 181, 58, 0.55), 0 0 32px rgba(242, 181, 58, 0.28);
+}
+
+.world-bench-display {
+  width: 76px;
+  height: 52px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2b2723;
+  border: 2px solid rgba(28, 26, 23, 0.28);
+  color: var(--off);
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.world-bench-display.lit {
+  background: radial-gradient(circle at 50% 45%, #78b4ff 0%, #2a5aa8 75%);
+  border-color: #4f86d9;
+  color: var(--panel);
+  box-shadow: 0 0 16px rgba(79, 134, 217, 0.55), 0 0 30px rgba(58, 120, 255, 0.28);
+}
+
+.world-chain-arrow {
+  font-size: 0.74rem;
+  color: var(--off);
+}
+
+.world-drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.world-link-btn {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid rgba(196, 71, 47, 0.35);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.world-link-btn:hover {
+  background: rgba(196, 71, 47, 0.1);
+  border-color: var(--accent);
+}
+
+/* ── 不會動的物件（灰標籤列） ─────────────────────────── */
+.world-static-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.15rem 0.2rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.world-static-sep {
+  color: var(--off);
+  user-select: none;
+}
+
+.world-static-tag {
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 400;
+  padding: 0.12rem 0.25rem;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.world-static-tag:hover {
+  color: var(--text);
+  background: rgba(28, 26, 23, 0.06);
+}
+
+.world-static-tag.selected {
+  color: var(--accent);
+  background: rgba(196, 71, 47, 0.1);
+}
+
+/* ── 零件看程式 ──────────────────────────────────────── */
+.world-code-details summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--accent);
+  user-select: none;
+}
+
+.world-code-pre {
+  margin: 0.45rem 0 0;
+  max-height: 320px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 0.73rem;
+  line-height: 1.45;
+  padding: 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  white-space: pre;
+}
+
+/* ── 手機版（< 900px）：物件在上、對話在下，頁面捲動 ──── */
+@media (max-width: 899px) {
+  body.view-world {
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
+  }
+
+  .world-shell {
+    display: flex;
+    flex-direction: column-reverse;
+    flex: none;
+  }
+
+  .world-objects {
+    overflow: visible;
+  }
+
+  .world-3d-wrap {
+    height: 45vh;
+    min-height: 260px;
+  }
+
+  .world-list-wrap {
+    overflow: visible;
+  }
+
+  .world-list {
+    overflow: visible;
+  }
+
+  .world-chat {
+    border-right: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .world-chat-log {
+    max-height: 50vh;
+  }
+}
+
+/* ── 自動導覽 ────────────────────────────────────────── */
+.world-chat-compose textarea.world-tour-typing {
+  overflow: hidden;
+}
+
+.world-chat-compose textarea.world-tour-typing:disabled {
+  opacity: 1;
+  border-color: rgba(196, 71, 47, 0.55);
+  cursor: default;
+}
+
+.world-chat-compose button.world-tap:disabled {
+  opacity: 1;
+}
+
+.world-chat-enter {
+  animation: world-chat-in 0.2s ease-out;
+}
+
+@keyframes world-chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.world-chat-typing {
+  padding: 0.6rem 0.85rem;
+}
+
+.world-typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.1em;
+}
+
+.world-typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 0.25;
+  animation: world-typing-dot 0.9s ease-in-out infinite;
+}
+
+.world-typing-dots span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.world-typing-dots span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes world-typing-dot {
+  0%, 60%, 100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.world-tap {
+  position: relative;
+}
+
+.world-tap::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 12px rgba(196, 71, 47, 0.45);
+  animation: world-tap-ring 0.5s ease-out forwards;
+}
+
+.world-switch.world-tap::after {
+  inset: -4px -7px;
+  border-radius: 999px;
+}
+
+.world-3d-tap {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  margin-top: -20px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 20;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 12px rgba(196, 71, 47, 0.45);
+  animation: world-tap-ring 0.5s ease-out forwards;
+}
+
+@keyframes world-tap-ring {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}

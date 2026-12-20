@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Cosmos · PlayCanvas</title>
+    <link rel="icon" href="data:," />
+    <style>html,body{background:#a9c4e2;height:100%;margin:0;font-family:Segoe UI,Noto Sans TC,Microsoft JhengHei,sans-serif;overflow:hidden}#app{touch-action:none;outline:none;width:100%;height:100%;display:block;position:fixed;inset:0}#badge{color:#fff;pointer-events:none;-webkit-user-select:none;user-select:none;background:#121418d1;border-left:4px solid #e2649c;border-radius:4px;padding:12px 22px 14px 18px;position:fixed;bottom:52px;left:44px}#badge .k{letter-spacing:1.5px;color:#f08cb8;font-size:12px;font-weight:700}#badge .t{margin-top:4px;font-size:26px;font-weight:600}#panel{color:#e8ecef;-webkit-user-select:none;user-select:none;background:#1214189e;border-radius:6px;width:240px;padding:10px 12px;font-size:12px;line-height:1.65;position:fixed;top:14px;right:14px}#panel .row{justify-content:space-between;align-items:center;gap:8px;display:flex}#panel .sep{color:#b9c2c9;border-top:1px solid #ffffff26;margin:6px 0 2px;padding-top:4px;font-size:11px}#panel input[type=range]{width:118px}#panel select,#panel button{font:inherit;color:#e8ecef;cursor:pointer;background:#ffffff1f;border:1px solid #ffffff40;border-radius:3px;padding:1px 6px}#panel .cams{gap:4px;display:flex}#panel .help{color:#b9c2c9;margin-top:6px;font-size:11px}#panel i{color:#b9c2c9;font-style:normal}#panel.hidden .body{display:none}#loading{color:#2b3238;letter-spacing:1px;background:linear-gradient(#a9c8ea,#e6e8f0 55%,#e8a6c4);justify-content:center;align-items:center;font-size:16px;transition:opacity .8s;display:flex;position:fixed;inset:0}#loading.done{opacity:0;pointer-events:none}#error{color:#ffb4a8;white-space:pre-wrap;background:#1b1d21;padding:40px;font-family:Consolas,monospace;display:none;position:fixed;inset:0;overflow:auto}</style>
+  <script type="module" crossorigin src="./assets/index-DDuFQqu7.js"></script>
+</head>
+<body>
+    <canvas id="app" tabindex="0"></canvas>
+
+    <div id="badge">
+        <div class="k">PLAYCANVAS ENGINE</div>
+        <div class="t" id="badge-device">Powered by WebGPU</div>
+    </div>
+
+    <div id="panel">
+        <div class="row"><b>波斯菊 Cosmos bipinnatus</b><button id="btn-panel" title="收合 (H)">–</button></div>
+        <div class="body">
+            <div class="row"><span>FPS</span><span id="stat-fps">-</span></div>
+            <div class="row"><span>主角花叢</span><span id="stat-hero">-</span></div>
+            <div class="row"><span>主角三角形</span><span id="stat-tris">-</span></div>
+            <div class="row"><span>背景花株</span><span id="stat-field">-</span></div>
+            <div class="sep">鏡頭</div>
+            <div class="row"><span class="cams">
+                <button id="cam-macro" title="1">微距</button>
+                <button id="cam-plant" title="2">植株</button>
+                <button id="cam-field" title="3">花田</button>
+            </span></div>
+            <div class="row"><span>自動環繞</span><input id="auto" type="checkbox"></div>
+            <div class="row"><span>景深</span><input id="dof" type="checkbox"></div>
+            <div class="row"><span>景深強度 <i id="dof-strength-val"></i></span><input id="dof-strength" type="range" min="0" max="12" step="0.5"></div>
+            <div class="sep">花</div>
+            <div class="row"><span>品系</span><select id="mix"></select></div>
+            <div class="row"><span>風力</span><input id="wind" type="range" min="0" max="1.2" step="0.01"></div>
+            <div class="sep">細節開關（比較用）</div>
+            <div class="row"><span>葉脈／紋理</span><input id="f-detail" type="checkbox" checked></div>
+            <div class="row"><span>花瓣透光</span><input id="f-trans" type="checkbox" checked></div>
+            <div class="row"><span>陰影</span><input id="f-shadow" type="checkbox" checked></div>
+            <div class="row"><span>立體管狀小花</span><input id="f-florets" type="checkbox" checked></div>
+            <div class="row"><span>LOD 著色</span><input id="f-lod" type="checkbox"></div>
+            <div class="sep">效能</div>
+            <div class="row"><span>品質</span>
+                <select id="quality">
+                    <option value="low">低</option>
+                    <option value="medium">中</option>
+                    <option value="high">高</option>
+                </select>
+            </div>
+            <div class="row"><span>繪圖 API</span>
+                <select id="device">
+                    <option value="webgpu">WebGPU</option>
+                    <option value="webgl2">WebGL2</option>
+                </select>
+            </div>
+            <div class="help">
+                拖曳旋轉、右鍵或 Shift+拖曳平移、滾輪縮放<br>
+                1 微距 · 2 植株 · 3 花田 · H 收合面板
+            </div>
+        </div>
+    </div>
+
+    <div id="loading">正在種植波斯菊…</div>
+    <div id="error"></div>
+
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>環面紐結｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// 環面紐結 T(p, q)：一條繩子貼著甜甜圈表面，繞中心軸 p 圈、同時穿過中間的洞 q 圈，然後頭尾相接。
+// p、q 互質時是一個結；有公因數 g 時是 g 條繩子套在一起的鏈環。
+// 座標只有兩個整數，卻涵蓋平凡結、三葉結、五葉結、Hopf 環……
+(function () {
+  'use strict';
+  const M = Morpho;
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const cache = new Map();
+
+  // 每條繩子取一圈點，再切成幾小段一組的「節」：畫的時候以節為單位排前後
+  function build(p, cell) {
+    const key = [p.p, p.q, p.r, cell].join(',');
+    let knot = cache.get(key);
+    if (knot) return knot;
+    const g = gcd(p.p, p.q), a = p.p / g, b = p.q / g, per = cell ? 4 : 6;
+    const steps = per * Math.round(Math.min(cell ? 280 : 960, (cell ? 44 : 120) * Math.max(a, b) + 48) / per);
+    knot = { g, steps, per, ropes: [] };
+    for (let k = 0; k < g; k++) {
+      // 第 k 條繩子在甜甜圈的截面上錯開 2πk/p，g 條才會平均分開
+      const shift = (2 * Math.PI * k) / p.p, pts = [];
+      for (let i = 0; i < steps; i++) {
+        const f = (i / steps) * 2 * Math.PI, R = 1 + p.r * Math.cos(b * f + shift);
+        pts.push([Math.cos(a * f) * R, p.r * Math.sin(b * f + shift), Math.sin(a * f) * R]);
+      }
+      knot.ropes.push(pts);
+    }
+    if (cache.size > 120) cache.clear();
+    cache.set(key, knot);
+    return knot;
+  }
+
+  function draw(ctx, w, h, p, view) {
+    const knot = build(p, view.cell), rot = M.rot(view), { steps, per } = knot;
+    const scale = (Math.min(w, h) * 0.46) / (1 + p.r + p.w);
+    const tube = Math.max(1.5, 2 * p.w * scale * (view.cell ? 1.15 : 1));
+    const ropes = knot.ropes.map((pts) => pts.map((q) => rot(q[0], q[1], q[2])));
+    const list = [];
+    ropes.forEach((pts, k) => {
+      for (let i = 0; i < steps; i += per) {
+        let z = 0;
+        for (let j = 0; j <= per; j++) z += pts[(i + j) % steps][2];
+        list.push({ k, i, z: z / (per + 1) });
+      }
+    });
+    list.sort((m, n) => m.z - n.z);
+    const dark = view.colors.dark, far = 1 + p.r;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'butt';
+    const stroke = (pts, i, count, width, style) => {
+      ctx.lineWidth = width; ctx.strokeStyle = style;
+      ctx.beginPath();
+      for (let j = 0; j <= count; j++) { const q = pts[(i + j) % steps]; ctx.lineTo(w / 2 + q[0] * scale, h / 2 - q[1] * scale); }
+      ctx.stroke();
+    };
+    // 由遠到近畫。每一節先把自己周圍擦掉一圈，下面那股繩子就會在交叉處斷開，看得出誰在上面
+    for (const it of list) {
+      const pts = ropes[it.k], depth = M.clamp(it.z / (2 * far) + 0.5, 0, 1);
+      const hue = (28 + (it.k * 360) / knot.g) % 360, sat = dark ? 58 : 62;
+      const lum = (dark ? 30 : 34) + 30 * depth;
+      ctx.globalCompositeOperation = 'destination-out';
+      stroke(pts, it.i, per, tube + Math.max(3, tube * 0.7), '#000');
+      ctx.globalCompositeOperation = 'source-over';
+      // 顏色多畫一小段蓋到下一節上，接縫才不會露出來
+      stroke(pts, it.i, per + 1, tube, `hsl(${hue},${sat}%,${lum * 0.72}%)`);
+      stroke(pts, it.i, per + 1, tube * 0.62, `hsl(${hue},${sat}%,${lum}%)`);
+      if (!view.cell) stroke(pts, it.i, per + 1, tube * 0.22, `hsl(${hue},${sat}%,${lum + 14}%)`);
+    }
+  }
+
+  M.app({
+    title: '環面紐結',
+    subtitle: '一條繩子貼著甜甜圈表面，繞中心軸 <i>p</i> 圈、同時穿過中間的洞 <i>q</i> 圈再接回起點。兩個整數就是一張紐結的地圖',
+    is3d: true,
+    yaw: 0.3,
+    pitch: 1.0,
+    params: [
+      { key: 'p', sym: 'p', label: '<i>p</i> 繞中心軸幾圈', min: 1, max: 9, step: 1, value: 2, hint: '從上面看，繩子繞甜甜圈走幾趟' },
+      { key: 'q', sym: 'q', label: '<i>q</i> 穿過洞幾圈', min: 1, max: 9, step: 1, value: 3, hint: '繩子從中間的洞鑽過去幾次' },
+      { key: 'r', sym: 'r', label: '<i>r</i> 甜甜圈粗細', min: 0.2, max: 0.7, step: 0.01, value: 0.45, hint: '管子半徑 ÷ 甜甜圈半徑；只改外觀，不改是哪個結' },
+      { key: 'w', sym: 'w', label: '<i>w</i> 繩子粗細', min: 0.03, max: 0.16, step: 0.01, value: 0.08, hint: '太粗會自己黏在一起' },
+    ],
+    matrix: { x: { key: 'p', values: [1, 2, 3, 4, 5] }, y: { key: 'q', values: [1, 2, 3, 4, 5] } },
+    presets: [
+      { name: '三葉結 (2,3)', values: { p: 2, q: 3, r: 0.45, w: 0.08 } },
+      { name: '三葉結 (3,2)', values: { p: 3, q: 2, r: 0.45, w: 0.08 }, note: '和 (2,3) 是同一個結' },
+      { name: '五葉結 (2,5)', values: { p: 2, q: 5, r: 0.45, w: 0.08 } },
+      { name: 'T(3,4)', values: { p: 3, q: 4, r: 0.45, w: 0.07 } },
+      { name: 'T(5,7)', values: { p: 5, q: 7, r: 0.5, w: 0.05 } },
+      { name: 'Hopf 環 (2,2)', values: { p: 2, q: 2, r: 0.45, w: 0.08 } },
+      { name: '所羅門環 (2,4)', values: { p: 2, q: 4, r: 0.45, w: 0.08 } },
+      { name: '彈簧圈 (1,9)', values: { p: 1, q: 9, r: 0.4, w: 0.05 }, note: '看起來複雜，其實沒打結' },
+    ],
+    describe(p) {
+      const g = gcd(p.p, p.q), lo = Math.min(p.p, p.q), hi = Math.max(p.p, p.q);
+      if (g > 1) {
+        const each = lo / g === 1 ? '每一條自己都沒打結' : `每一條都是 T(${p.p / g}, ${p.q / g})`;
+        const name = lo === 2 && hi === 2 ? 'Hopf 環：' : lo === 2 && hi === 4 ? '所羅門環：' : '';
+        return `${name}${g} 條繩子套在一起的鏈環，${each}`;
+      }
+      if (lo === 1) return '平凡結：p 或 q 是 1 時可以解開成一個圓圈';
+      const name = lo === 2 && hi === 3 ? '三葉結' : lo === 2 && hi === 5 ? '五葉結' : lo === 2 && hi === 7 ? '七葉結' : `環面紐結 T(${p.p}, ${p.q})`;
+      return `${name}，最少交叉數 ${lo * hi - hi}（T(p, q) 和 T(q, p) 是同一個結）`;
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

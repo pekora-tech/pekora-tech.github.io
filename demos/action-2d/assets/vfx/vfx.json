@@ -1,0 +1,100 @@
+{
+ "beats": {
+  "water": "fire",
+  "fire": "wind",
+  "wind": "thunder",
+  "thunder": "water"
+ },
+ "elements": {
+  "fire": {
+   "name": "火",
+   "color": "#ff7a2f",
+   "burst": {
+    "file": "fire/burst.webp",
+    "w": 384,
+    "h": 339
+   },
+   "slash": {
+    "file": "fire/slash.webp",
+    "w": 384,
+    "h": 354
+   },
+   "orb": {
+    "file": "fire/orb.webp",
+    "w": 160,
+    "h": 156
+   }
+  },
+  "water": {
+   "name": "水",
+   "color": "#3fb5ff",
+   "burst": {
+    "file": "water/burst.webp",
+    "w": 384,
+    "h": 307
+   },
+   "slash": {
+    "file": "water/slash.webp",
+    "w": 384,
+    "h": 370
+   },
+   "orb": {
+    "file": "water/orb.webp",
+    "w": 160,
+    "h": 153
+   }
+  },
+  "thunder": {
+   "name": "雷",
+   "color": "#ffe14a",
+   "burst": {
+    "file": "thunder/burst.webp",
+    "w": 384,
+    "h": 356
+   },
+   "slash": {
+    "file": "thunder/slash.webp",
+    "w": 337,
+    "h": 384
+   },
+   "orb": {
+    "file": "thunder/orb.webp",
+    "w": 160,
+    "h": 150
+   }
+  },
+  "wind": {
+   "name": "風",
+   "color": "#7dffb0",
+   "burst": {
+    "file": "wind/burst.webp",
+    "w": 384,
+    "h": 308
+   },
+   "slash": {
+    "file": "wind/slash.webp",
+    "w": 384,
+    "h": 327
+   },
+   "orb": {
+    "file": "wind/orb.webp",
+    "w": 160,
+    "h": 149
+   }
+  },
+  "neutral": {
+   "name": "無",
+   "color": "#fff3b0",
+   "burst": {
+    "file": "neutral/burst.webp",
+    "w": 384,
+    "h": 313
+   },
+   "slash": {
+    "file": "neutral/slash.webp",
+    "w": 384,
+    "h": 326
+   }
+  }
+ }
+}

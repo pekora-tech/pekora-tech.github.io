@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honda 樹形分枝｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Honda (1971) 的樹形模型：每根枝條分成兩根子枝，各有自己的分枝角與長度比，
+// 分枝平面每一級再繞母枝轉一個角度。幾個數字就能從針葉樹走到珊瑚狀的二叉分枝。
+(function () {
+  'use strict';
+  const RAD = Math.PI / 180;
+  const cache = new Map();
+
+  function build(p, depth) {
+    const key = [p.a1, p.a2, p.r1, p.r2, p.twist, depth].join(',');
+    let tree = cache.get(key);
+    if (tree) return tree;
+    const segs = [];
+    const cf = Math.cos(p.twist * RAD), sf = Math.sin(p.twist * RAD);
+    const kids = [[p.a1 * RAD, p.r1, 1], [p.a2 * RAD, p.r2, -1]];
+    // d：枝條方向；u：垂直於 d、位在分枝平面上的單位向量
+    (function grow(pos, d, u, len, lvl) {
+      const end = [pos[0] + d[0] * len, pos[1] + d[1] * len, pos[2] + d[2] * len];
+      segs.push({ a: pos, b: end, len, lvl });
+      if (lvl >= depth) return;
+      for (const [th, ratio, sign] of kids) {
+        const c = Math.cos(th), s = Math.sin(th) * sign;
+        const nd = [d[0] * c + u[0] * s, d[1] * c + u[1] * s, d[2] * c + u[2] * s];
+        const pe = [u[0] * c - d[0] * s, u[1] * c - d[1] * s, u[2] * c - d[2] * s];
+        const cr = [nd[1] * pe[2] - nd[2] * pe[1], nd[2] * pe[0] - nd[0] * pe[2], nd[0] * pe[1] - nd[1] * pe[0]];
+        const nu = [pe[0] * cf + cr[0] * sf, pe[1] * cf + cr[1] * sf, pe[2] * cf + cr[2] * sf];
+        grow(end, nd, nu, len * ratio, lvl + 1);
+      }
+    })([0, 0, 0], [0, 1, 0], [1, 0, 0], 1, 0);
+
+    // 用不隨旋轉改變的包圍球決定縮放，轉動時大小才不會跳
+    const lo = [0, 0, 0], hi = [0, 0, 0];
+    for (const s of segs) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], s.b[i]); hi[i] = Math.max(hi[i], s.b[i]); }
+    const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+    let r = Math.hypot(c[0], c[1], c[2]);
+    for (const s of segs) r = Math.max(r, Math.hypot(s.b[0] - c[0], s.b[1] - c[1], s.b[2] - c[2]));
+    tree = { segs, c, r, depth };
+    if (cache.size > 80) cache.clear();
+    cache.set(key, tree);
+    return tree;
+  }
+
+  const mix = (a, b, t) => Math.round(a + (b - a) * t);
+
+  function draw(ctx, w, h, p, view) {
+    const tree = build(p, view.cell ? Math.min(p.depth, 7) : p.depth);
+    const rot = M.rot(view), c = tree.c;
+    const scale = (Math.min(w, h) * 0.46) / tree.r;
+    const list = tree.segs.map((s) => {
+      const a = rot(s.a[0] - c[0], s.a[1] - c[1], s.a[2] - c[2]);
+      const b = rot(s.b[0] - c[0], s.b[1] - c[1], s.b[2] - c[2]);
+      return { a, b, z: a[2] + b[2], s };
+    }).sort((m, n) => m.z - n.z);
+    ctx.lineCap = 'round';
+    const dark = view.colors.dark;
+    for (const it of list) {
+      const t = it.s.lvl / tree.depth;
+      // 樹幹棕 → 枝梢綠；離觀察者遠的壓暗一點，分得出前後
+      const shade = 0.72 + 0.28 * M.clamp(it.z / (2 * tree.r) + 0.5, 0, 1);
+      const col = dark ? [mix(150, 130, t), mix(112, 200, t), mix(78, 110, t)] : [mix(110, 60, t), mix(78, 140, t), mix(50, 60, t)];
+      ctx.strokeStyle = `rgb(${col.map((v) => Math.round(v * shade)).join(',')})`;
+      ctx.lineWidth = Math.max(0.6, scale * 0.05 * it.s.len);
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + it.a[0] * scale, h / 2 - it.a[1] * scale);
+      ctx.lineTo(w / 2 + it.b[0] * scale, h / 2 - it.b[1] * scale);
+      ctx.stroke();
+    }
+  }
+  const M = Morpho;
+
+  M.app({
+    title: 'Honda 樹形分枝',
+    subtitle: '每根枝條分成兩根：分枝角 <i>θ</i>、長度比 <i>R</i> 與分枝平面的扭轉角 <i>φ</i>，決定一棵樹長成針葉樹、闊葉樹還是珊瑚',
+    is3d: true,
+    yaw: 0.5,
+    pitch: 0.12,
+    params: [
+      { key: 'a1', sym: 'θ₁', label: '<i>θ₁</i> 主枝偏角', min: 0, max: 60, step: 1, value: 20, hint: '0° 時主幹筆直往上（單軸分枝）' },
+      { key: 'a2', sym: 'θ₂', label: '<i>θ₂</i> 側枝偏角', min: 0, max: 100, step: 1, value: 40, hint: '側枝離開母枝方向的角度' },
+      { key: 'r1', sym: 'R₁', label: '<i>R₁</i> 主枝長度比', min: 0.4, max: 0.95, step: 0.01, value: 0.8, hint: '子枝長度 ÷ 母枝長度' },
+      { key: 'r2', sym: 'R₂', label: '<i>R₂</i> 側枝長度比', min: 0.4, max: 0.95, step: 0.01, value: 0.7, hint: '越小側枝越短，主幹越突出' },
+      { key: 'twist', sym: 'φ', label: '<i>φ</i> 分枝平面扭轉', min: 0, max: 180, step: 0.5, value: 137.5, hint: '0° 全部長在同一個平面（扇形）' },
+      { key: 'depth', sym: 'N', label: '<i>N</i> 分枝級數', min: 3, max: 10, step: 1, value: 8, hint: '矩陣縮圖最多畫到 7 級' },
+    ],
+    matrix: { x: { key: 'a2', values: [15, 30, 45, 65, 85] }, y: { key: 'r2', values: [0.5, 0.6, 0.7, 0.8, 0.9] } },
+    presets: [
+      { name: '針葉樹', values: { a1: 0, a2: 72, r1: 0.86, r2: 0.48, twist: 137.5, depth: 9 } },
+      { name: '闊葉樹', values: { a1: 18, a2: 42, r1: 0.82, r2: 0.74, twist: 137.5, depth: 9 } },
+      { name: '二叉分枝', values: { a1: 26, a2: 26, r1: 0.8, r2: 0.8, twist: 90, depth: 8 } },
+      { name: '海扇（平面）', values: { a1: 20, a2: 24, r1: 0.82, r2: 0.78, twist: 0, depth: 9 } },
+      { name: '灌木', values: { a1: 34, a2: 58, r1: 0.7, r2: 0.68, twist: 120, depth: 8 } },
+    ],
+    describe(p) {
+      const flat = p.twist < 8 || p.twist > 172 ? '，分枝落在同一平面' : '';
+      if (p.a1 < 8) return '單軸分枝：主幹明顯，側枝環繞' + flat;
+      if (Math.abs(p.a1 - p.a2) < 8 && Math.abs(p.r1 - p.r2) < 0.06) return '二叉分枝：兩根子枝對等' + flat;
+      return '合軸分枝：主枝偏斜，樹冠展開' + flat;
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

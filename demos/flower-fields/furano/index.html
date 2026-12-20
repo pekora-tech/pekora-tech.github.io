@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Furano Lavender · PlayCanvas</title>
+    <link rel="icon" href="data:," />
+    <style>html,body{background:#9fbfe0;height:100%;margin:0;font-family:Segoe UI,Noto Sans TC,Microsoft JhengHei,sans-serif;overflow:hidden}#app{touch-action:none;outline:none;width:100%;height:100%;display:block;position:fixed;inset:0}#badge{color:#fff;pointer-events:none;-webkit-user-select:none;user-select:none;background:#121418d1;border-left:4px solid #8a63c9;border-radius:4px;padding:12px 22px 14px 18px;position:fixed;bottom:52px;left:44px}#badge .k{letter-spacing:1.5px;color:#b28ae8;font-size:12px;font-weight:700}#badge .t{margin-top:4px;font-size:26px;font-weight:600}#panel{color:#e8ecef;-webkit-user-select:none;user-select:none;background:#1214189e;border-radius:6px;width:230px;padding:10px 12px;font-size:12px;line-height:1.6;position:fixed;top:14px;right:14px}#panel .row{justify-content:space-between;align-items:center;gap:8px;display:flex}#panel input[type=range]{width:120px}#panel select,#panel button{font:inherit;color:#e8ecef;cursor:pointer;background:#ffffff1f;border:1px solid #ffffff40;border-radius:3px;padding:1px 6px}#panel .help{color:#b9c2c9;margin-top:6px;font-size:11px}#panel i{color:#b9c2c9;font-style:normal}#panel.hidden .body{display:none}#loading{color:#2b3238;letter-spacing:1px;background:linear-gradient(#a9c8ea,#dfe6f0 55%,#9d86c4);justify-content:center;align-items:center;font-size:16px;transition:opacity .8s;display:flex;position:fixed;inset:0}#loading.done{opacity:0;pointer-events:none}#error{color:#ffb4a8;white-space:pre-wrap;background:#1b1d21;padding:40px;font-family:Consolas,monospace;display:none;position:fixed;inset:0}</style>
+  <script type="module" crossorigin src="./assets/index-BkzcFu_w.js"></script>
+</head>
+<body>
+    <canvas id="app" tabindex="0"></canvas>
+
+    <div id="badge">
+        <div class="k">PLAYCANVAS ENGINE</div>
+        <div class="t" id="badge-device">Powered by WebGPU</div>
+    </div>
+
+    <div id="panel">
+        <div class="row"><b>富良野薰衣草田</b><button id="btn-panel" title="收合 (H)">–</button></div>
+        <div class="body">
+            <div class="row"><span>FPS</span><span id="stat-fps">-</span></div>
+            <div class="row"><span>繪製花株</span><span id="stat-plants">-</span></div>
+            <div class="row"><span>模式</span><button id="btn-mode">漫遊 (C)</button></div>
+            <div class="row"><span>風力</span><input id="wind" type="range" min="0" max="1.2" step="0.01"></div>
+            <div class="row"><span>景深</span><input id="dof" type="checkbox" checked></div>
+            <div class="row"><span>景深強度 <i id="dof-strength-val"></i></span><input id="dof-strength" type="range" min="0" max="12" step="0.5"></div>
+            <div class="row"><span>對焦距離 <i id="dof-focus-val"></i></span><input id="dof-focus" type="range" min="2" max="60" step="1"></div>
+            <div class="row"><span>品質</span>
+                <select id="quality">
+                    <option value="low">低</option>
+                    <option value="medium">中</option>
+                    <option value="high">高</option>
+                </select>
+            </div>
+            <div class="row"><span>繪圖 API</span>
+                <select id="device">
+                    <option value="webgpu">WebGPU</option>
+                    <option value="webgl2">WebGL2</option>
+                </select>
+            </div>
+            <div class="help">
+                漫遊：沿花田步道緩步前進<br>
+                自由：拖曳滑鼠轉向、WASD 移動、Shift 加速、Q/E 升降
+            </div>
+        </div>
+    </div>
+
+    <div id="loading">正在種植薰衣草…</div>
+    <div id="error"></div>
+
+</body>
+</html>

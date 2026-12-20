@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Julia 集合｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Julia 集合：反覆做 z → z² + c，留在有限範圍內的 z 就是填滿的 Julia 集合。
+// 每個複數 c 對應一個形狀，所以形態空間就是 c 的複數平面。
+// 這張地圖早就有名字：Mandelbrot 集合正是「Julia 集合連成一片」的那些 c。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const off = document.createElement('canvas');
+  // 和 Turing 頁同一組顏色：深藍底 → 青 → 沙色
+  const A = [12, 16, 22], B = [41, 107, 120], C = [245, 214, 148], INK = [22, 28, 40];
+  const smooth = (a, b, t) => { t = M.clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const LUT = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255, u = smooth(0, 0.5, t), v = smooth(0.35, 1, t);
+    for (let k = 0; k < 3; k++) { const ab = A[k] + (B[k] - A[k]) * u; LUT[i * 3 + k] = ab + (C[k] - ab) * v; }
+  }
+
+  // 逃逸時間；回傳 -1 表示疊代 n 次都沒逃逸
+  function escape(zx, zy, cr, ci, n) {
+    let i = 0, x2 = zx * zx, y2 = zy * zy;
+    while (i < n && x2 + y2 < 64) {
+      zy = 2 * zx * zy + ci;
+      zx = x2 - y2 + cr;
+      x2 = zx * zx; y2 = zy * zy;
+      i++;
+    }
+    return i >= n ? -1 : i + 1 - Math.log2(0.5 * Math.log(x2 + y2));
+  }
+
+  function shade(d, o, mu, n) {
+    if (mu < 0) { d[o] = INK[0]; d[o + 1] = INK[1]; d[o + 2] = INK[2]; }
+    else {
+      const k = Math.min(255, Math.round(255 * Math.pow(Math.min(1, mu / n), 0.42))) * 3;
+      d[o] = LUT[k]; d[o + 1] = LUT[k + 1]; d[o + 2] = LUT[k + 2];
+    }
+    d[o + 3] = 255;
+  }
+
+  // Mandelbrot 小地圖只算一次
+  const MAP = { x0: -2.1, x1: 0.7, y0: -1.2, y1: 1.2, w: 280, h: 240, cv: null };
+  function mandelbrot() {
+    if (MAP.cv) return MAP.cv;
+    const cv = (MAP.cv = document.createElement('canvas'));
+    cv.width = MAP.w; cv.height = MAP.h;
+    const g = cv.getContext('2d'), img = g.createImageData(MAP.w, MAP.h);
+    for (let y = 0, o = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++, o += 4) {
+      const cr = MAP.x0 + ((x + 0.5) / MAP.w) * (MAP.x1 - MAP.x0), ci = MAP.y1 - ((y + 0.5) / MAP.h) * (MAP.y1 - MAP.y0);
+      shade(img.data, o, escape(0, 0, cr, ci, 90), 90);
+    }
+    g.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  let inset = null; // 小地圖在單一檢視畫布上的位置（CSS 像素）
+  function draw(ctx, w, h, p, view) {
+    const W = Math.max(8, Math.min(view.cell ? 240 : 640, Math.round(w * view.dpr)));
+    const H = Math.max(8, Math.round((W * h) / w));
+    const n = view.cell ? Math.min(p.n, 80) : p.n;
+    // 填滿的 Julia 集合落在 |z| ≤ 2 裡，多數形狀寬約 ±1.7、高約 ±1.25
+    const halfH = Math.max(1.25, (1.75 * H) / W), s = (2 * halfH) / H;
+    off.width = W; off.height = H;
+    const g = off.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+    // z → −z 不改變結果，只算上半張，下半張轉 180° 貼上
+    for (let y = 0; y < (H + 1) >> 1; y++) {
+      const zy = (H / 2 - y - 0.5) * s;
+      for (let x = 0; x < W; x++) {
+        const mu = escape((x + 0.5 - W / 2) * s, zy, p.cr, p.ci, n);
+        shade(d, (y * W + x) * 4, mu, n);
+        shade(d, ((H - 1 - y) * W + (W - 1 - x)) * 4, mu, n);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    ctx.drawImage(off, 0, 0, w, h);
+    if (view.cell) return;
+
+    // 右下角的 Mandelbrot 小地圖，標出目前的 c
+    const mw = Math.min(168, w * 0.36), mh = (mw * MAP.h) / MAP.w, mx = w - mw - 10, my = h - mh - 10;
+    inset = { x: mx, y: my, w: mw, h: mh };
+    ctx.drawImage(mandelbrot(), mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(245,214,148,0.7)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx + 0.5, my + 0.5, mw - 1, mh - 1);
+    const px = mx + ((p.cr - MAP.x0) / (MAP.x1 - MAP.x0)) * mw, py = my + ((MAP.y1 - p.ci) / (MAP.y1 - MAP.y0)) * mh;
+    ctx.beginPath();
+    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#d2452c';
+    ctx.stroke();
+  }
+
+  const app = M.app({
+    title: 'Julia 集合',
+    subtitle: '反覆做 <i>z</i> → <i>z</i>² + <i>c</i>：每個複數 <i>c</i> 給一個形狀，形態空間就是 <i>c</i> 的平面。這張地圖叫 Mandelbrot 集合，集合內的 <i>c</i> 形狀連成一片，集合外的碎成塵埃',
+    params: [
+      { key: 'cr', sym: 'Re c', label: 'Re <i>c</i> 實部', min: -2, max: 0.6, step: 0.001, value: -0.123, hint: '地圖上的左右' },
+      { key: 'ci', sym: 'Im c', label: 'Im <i>c</i> 虛部', min: -1.2, max: 1.2, step: 0.001, value: 0.745, hint: '地圖上的上下；正負互換只是把形狀鏡射' },
+      { key: 'n', sym: 'N', label: '<i>N</i> 疊代次數上限', min: 40, max: 400, step: 10, value: 150, hint: '越大邊界越細，也越慢；矩陣縮圖最多 80' },
+    ],
+    matrix: { x: { key: 'cr', values: [-1.2, -0.8, -0.4, 0, 0.3] }, y: { key: 'ci', values: [0.9, 0.65, 0.4, 0.2, 0] } },
+    presets: [
+      { name: '兔子', values: { cr: -0.123, ci: 0.745 }, note: 'Douady 兔子：週期 3' },
+      { name: '聖馬可', values: { cr: -0.75, ci: 0 }, note: '主心形與週期 2 圓盤的接點' },
+      { name: '花椰菜', values: { cr: 0.25, ci: 0 }, note: '主心形的尖點' },
+      { name: '飛機', values: { cr: -1.755, ci: 0 }, note: '實軸上的週期 3 小島' },
+      { name: '樹枝', values: { cr: 0, ci: 1 }, note: 'c = i：沒有內部，只剩枝狀骨架' },
+      { name: 'Siegel 圓盤', values: { cr: -0.391, ci: -0.587 } },
+      { name: '漩渦', values: { cr: -0.8, ci: 0.156 } },
+      { name: '塵埃', values: { cr: 0.45, ci: 0.143 } },
+    ],
+    describe(p) {
+      const q = (p.cr - 0.25) ** 2 + p.ci * p.ci;
+      if (q * (q + (p.cr - 0.25)) < 0.25 * p.ci * p.ci) return '主心形內：一整塊，邊界是一條封閉曲線';
+      if ((p.cr + 1) ** 2 + p.ci * p.ci < 1 / 16) return '週期 2 圓盤內：一串接在一起的泡泡';
+      return escape(0, 0, p.cr, p.ci, 600) < 0
+        ? '疊代 600 次沒逃逸：c 在 Mandelbrot 集合內（或緊貼邊界），形狀連成一片'
+        : 'Mandelbrot 集合外：碎成不相連的塵埃';
+    },
+    hint: (mode, text) => (mode === 1 ? '在右下角的 Mandelbrot 小地圖上點或拖曳，直接挑 c' : text),
+    draw,
+  });
+
+  // 在小地圖上點或拖曳就改 c
+  let picking = false;
+  function pick(e) {
+    const r = app.single.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (!picking && !(inset && x >= inset.x && x <= inset.x + inset.w && y >= inset.y && y <= inset.y + inset.h)) return false;
+    const round = (v) => Math.round(v * 1000) / 1000;
+    app.p.cr = M.clamp(round(MAP.x0 + ((x - inset.x) / inset.w) * (MAP.x1 - MAP.x0)), -2, 0.6);
+    app.p.ci = M.clamp(round(MAP.y1 - ((y - inset.y) / inset.h) * (MAP.y1 - MAP.y0)), -1.2, 1.2);
+    app.refresh();
+    return true;
+  }
+  app.single.addEventListener('pointerdown', (e) => { if (pick(e)) { picking = true; app.single.setPointerCapture(e.pointerId); } });
+  app.single.addEventListener('pointermove', (e) => { if (picking) pick(e); });
+  const stop = () => { picking = false; };
+  app.single.addEventListener('pointerup', stop);
+  app.single.addEventListener('pointercancel', stop);
+})();
+</script>
+</body>
+</html>

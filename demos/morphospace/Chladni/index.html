@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chladni 沙紋｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Chladni 圖形：撒了沙的方形金屬板被琴弓拉響，沙子聚到不振動的節線上。
+// 振幅近似為 cos(nπx)·cos(mπy) + c·cos(mπx)·cos(nπy)，沙子落在振幅 ≈ 0 的地方。
+// 形態空間不只生物有：這裡的座標是兩個方向的波數 (m, n)。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const off = document.createElement('canvas');
+  const PLATE = [22, 26, 34], SAND = [238, 216, 164];
+
+  function draw(ctx, w, h, p, view) {
+    const side = Math.min(w, h) - (view.cell ? 0 : 24);
+    const res = Math.max(8, Math.min(520, Math.round(side * view.dpr)));
+    off.width = off.height = res;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(res, res), d = img.data;
+    // cos 只跟 x 或只跟 y 有關，先各算一排
+    const cm = new Float32Array(res), cn = new Float32Array(res);
+    for (let i = 0; i < res; i++) {
+      const t = ((i + 0.5) / res) * Math.PI;
+      cm[i] = Math.cos(p.m * t);
+      cn[i] = Math.cos(p.n * t);
+    }
+    const inv = 1 / (p.width * p.width);
+    for (let y = 0, o = 0; y < res; y++) {
+      for (let x = 0; x < res; x++, o += 4) {
+        const f = cn[x] * cm[y] + p.c * cm[x] * cn[y];
+        const sand = Math.exp(-f * f * inv);
+        d[o] = PLATE[0] + (SAND[0] - PLATE[0]) * sand;
+        d[o + 1] = PLATE[1] + (SAND[1] - PLATE[1]) * sand;
+        d[o + 2] = PLATE[2] + (SAND[2] - PLATE[2]) * sand;
+        d[o + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.drawImage(off, (w - side) / 2, (h - side) / 2, side, side);
+  }
+
+  M.app({
+    title: 'Chladni 沙紋',
+    subtitle: '拉響一塊撒了沙的方板，沙子會跑到不振動的節線上。橫向與縱向的波數 <i>m</i>、<i>n</i> 就是這個形態空間的座標',
+    params: [
+      { key: 'm', sym: 'm', label: '<i>m</i> 波數', min: 1, max: 12, step: 1, value: 3, hint: '一個方向上的半波數' },
+      { key: 'n', sym: 'n', label: '<i>n</i> 波數', min: 1, max: 12, step: 1, value: 5, hint: '另一個方向上的半波數' },
+      { key: 'c', sym: 'c', label: '<i>c</i> 兩模態混合', min: -1, max: 1, step: 0.05, value: 1, hint: '+1 與 −1 是對稱與反對稱；中間值讓圖形歪斜' },
+      { key: 'width', sym: 's', label: '<i>s</i> 沙線寬度', min: 0.03, max: 0.4, step: 0.01, value: 0.12, hint: '沙子離節線多遠還留得住' },
+    ],
+    matrix: { x: { key: 'm', values: [1, 2, 3, 4, 5] }, y: { key: 'n', values: [2, 3, 4, 5, 6] } },
+    presets: [
+      { name: '十字 (1,2)', values: { m: 1, n: 2, c: 1, width: 0.12 } },
+      { name: '斜方格 (1,2)−', values: { m: 1, n: 2, c: -1, width: 0.12 } },
+      { name: '花窗 (3,5)', values: { m: 3, n: 5, c: 1, width: 0.12 } },
+      { name: '星芒 (2,6)−', values: { m: 2, n: 6, c: -1, width: 0.1 } },
+      { name: '歪斜 (4,7)', values: { m: 4, n: 7, c: 0.4, width: 0.1 } },
+      { name: '高頻 (9,11)', values: { m: 9, n: 11, c: 1, width: 0.14 } },
+    ],
+    describe(p) {
+      if (p.m === p.n) return p.c <= -0.999 ? 'm = n 且 c = −1：兩個模態完全抵消' : 'm = n：兩個模態相同，只剩方格節線';
+      const sym = p.c > 0.999 ? '對稱疊加' : p.c < -0.999 ? '反對稱疊加' : '兩模態不等量，圖形失去對角對稱';
+      return `模態 (${p.m}, ${p.n})：${sym}`;
+    },
+    draw,
+  });
+})();
+</script>
+</body>
+</html>

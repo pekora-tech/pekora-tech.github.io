@@ -1,0 +1,106 @@
+{
+ "characters": {
+  "mira": {
+   "name": "Mira（原創測試角色）",
+   "views": {
+    "side": {
+     "mirror": {
+      "left": "right"
+     },
+     "actions": [
+      "idle",
+      "walk",
+      "run",
+      "attack",
+      "hit",
+      "death",
+      "backstep",
+      "charge",
+      "double_jump",
+      "double_jump_back",
+      "guard",
+      "jump",
+      "slash_h",
+      "slash_v",
+      "ultimate",
+      "wave"
+     ]
+    }
+   }
+  },
+  "ren": {
+   "name": "Ren（原創角色：武士，高攻低血、閃現居合）",
+   "views": {
+    "side": {
+     "mirror": {
+      "left": "right"
+     },
+     "actions": [
+      "idle",
+      "walk",
+      "run",
+      "hit",
+      "death",
+      "combo",
+      "dash",
+      "iai",
+      "tsubame",
+      "tsuki",
+      "ultimate"
+     ]
+    }
+   }
+  },
+  "golem": {
+   "name": "Golem（原創敵人：苔蘚石魔像）",
+   "views": {
+    "side": {
+     "mirror": {
+      "left": "right"
+     },
+     "actions": [
+      "idle",
+      "walk",
+      "attack",
+      "hit",
+      "death"
+     ]
+    }
+   }
+  },
+  "wolf": {
+   "name": "Wolf（原創敵人：獵犬型守衛）",
+   "views": {
+    "side": {
+     "mirror": {
+      "left": "right"
+     },
+     "actions": [
+      "idle",
+      "walk",
+      "attack",
+      "hit",
+      "death"
+     ]
+    }
+   }
+  },
+  "eye": {
+   "name": "Eye（原創敵人：浮游魔眼型守衛）",
+   "views": {
+    "side": {
+     "mirror": {
+      "left": "right"
+     },
+     "actions": [
+      "idle",
+      "walk",
+      "attack",
+      "hit",
+      "death"
+     ]
+    }
+   }
+  }
+ }
+}

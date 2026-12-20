@@ -1,0 +1,234 @@
+{
+ "version": 1,
+ "name": "Shiba (watercolor)",
+ "canvas": [
+  560,
+  840
+ ],
+ "scale": 0.5,
+ "parts": {
+  "head": {
+   "file": "head.webp",
+   "rect": [
+    100.5,
+    57.5,
+    301,
+    316
+   ]
+  },
+  "earL": {
+   "file": "earL.webp",
+   "rect": [
+    102.0,
+    37.5,
+    104,
+    154
+   ]
+  },
+  "earR": {
+   "file": "earR.webp",
+   "rect": [
+    291.0,
+    36.5,
+    111,
+    155
+   ]
+  },
+  "tail": {
+   "file": "tail.webp",
+   "rect": [
+    379.5,
+    460.0,
+    148,
+    236
+   ]
+  },
+  "body": {
+   "file": "body.webp",
+   "rect": [
+    54.0,
+    267.0,
+    412,
+    546
+   ]
+  },
+  "eyes_terror": {
+   "file": "eyes_terror.webp",
+   "rect": [
+    155.5,
+    134.0,
+    194,
+    122
+   ]
+  },
+  "mouth_terror": {
+   "file": "mouth_terror.webp",
+   "rect": [
+    135.5,
+    249.0,
+    228,
+    147
+   ]
+  },
+  "eyes_happy": {
+   "file": "eyes_happy.webp",
+   "rect": [
+    145.0,
+    135.0,
+    210,
+    121
+   ]
+  },
+  "mouth_happy": {
+   "file": "mouth_happy.webp",
+   "rect": [
+    135.0,
+    249.0,
+    230,
+    147
+   ]
+  },
+  "eyes_sad": {
+   "file": "eyes_sad.webp",
+   "rect": [
+    148.0,
+    131.0,
+    206,
+    125
+   ]
+  },
+  "mouth_sad": {
+   "file": "mouth_sad.webp",
+   "rect": [
+    135.0,
+    249.0,
+    230,
+    148
+   ]
+  },
+  "eyes_wary": {
+   "file": "eyes_wary.webp",
+   "rect": [
+    151.5,
+    140.5,
+    192,
+    96
+   ]
+  },
+  "mouth_wary": {
+   "file": "mouth_wary.webp",
+   "rect": [
+    173.0,
+    280.0,
+    154,
+    86
+   ]
+  },
+  "eyes_sleepy": {
+   "file": "eyes_sleepy.webp",
+   "rect": [
+    155.0,
+    141.0,
+    193,
+    112
+   ]
+  }
+ },
+ "pivots": {
+  "head": [
+   245.0,
+   350.0
+  ],
+  "earL": [
+   146.0,
+   160.0
+  ],
+  "earR": [
+   351.0,
+   160.0
+  ],
+  "tail": [
+   440.0,
+   672.5
+  ],
+  "body": [
+   245.0,
+   805.0
+  ]
+ },
+ "bends": {
+  "earL": {
+   "a": [
+    190.0,
+    100.0
+   ],
+   "b": [
+    112.5,
+    180.0
+   ],
+   "tip": [
+    117.5,
+    42.5
+   ],
+   "center": [
+    147.5,
+    144.0
+   ],
+   "reach": 21.0,
+   "squash": 0.16
+  },
+  "earR": {
+   "a": [
+    307.0,
+    100.0
+   ],
+   "b": [
+    384.5,
+    180.0
+   ],
+   "tip": [
+    379.5,
+    42.5
+   ],
+   "center": [
+    349.5,
+    144.0
+   ],
+   "reach": 21.0,
+   "squash": 0.16
+  },
+  "tail": {
+   "a": [
+    422.5,
+    487.5
+   ],
+   "b": [
+    445.0,
+    660.0
+   ],
+   "tip": [
+    520.0,
+    580.0
+   ],
+   "center": [
+    440.0,
+    630.0
+   ],
+   "reach": 37.5,
+   "squash": 0
+  }
+ },
+ "headEllipse": [
+  245.0,
+  225.0,
+  150.0,
+  150.0
+ ],
+ "order": [
+  "tail",
+  "body",
+  "head",
+  "earL",
+  "earR"
+ ]
+}

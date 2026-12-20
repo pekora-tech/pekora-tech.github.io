@@ -1,0 +1,1 @@
+function e(e=1){let t=e>>>0||1,n=()=>{t=t+1831565813>>>0;let e=t;return e=Math.imul(e^e>>>15,e|1),e^=e+Math.imul(e^e>>>7,e|61),((e^e>>>14)>>>0)/4294967296};return n.range=(e,t)=>e+(t-e)*n(),n.pick=e=>e[Math.floor(n()*e.length)%e.length],n.chance=e=>n()<e,n}export{e as t};

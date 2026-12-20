@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Couzin 群游｜形態空間</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/morpho.css">
+</head>
+<body>
+<script src="../shared/morpho.js"></script>
+<script>
+// Couzin 等人 (2002) 的魚群模型：每條魚只看三圈鄰居。
+//   最內圈（排斥區，半徑 1）有人就閃開；
+//   中間圈（對齊區，寬 Δr_o）跟鄰居游同一個方向；
+//   外圈（吸引區，寬 Δr_a）往鄰居靠過去。身後有一塊看不到的盲區。
+// 形狀不一定是靜止的：這裡的座標是兩圈的寬度，「形態」是整群的運動方式：
+// 亂轉的一團、繞圈的環游、朝同一個方向的平行群游。這裡是平面版（原文是 3D）。
+(function () {
+  'use strict';
+  const M = Morpho;
+  const RAD = Math.PI / 180;
+  const DT = 0.1, SPEED = 3;
+
+  // --- sim ---
+  function rng(a) {
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function make(n, seed) {
+    const rnd = rng(seed), sim = { n, rnd, x: new Float32Array(n), y: new Float32Array(n), hx: new Float32Array(n), hy: new Float32Array(n), nx: new Float32Array(n), ny: new Float32Array(n), P: 0, R: 0, core: 1, cx: 0, cy: 0, ext: 6, t: 0 };
+    const spread = Math.sqrt(n) * 0.9;
+    for (let i = 0; i < n; i++) {
+      const r = spread * Math.sqrt(rnd()), a = rnd() * 2 * Math.PI, h = rnd() * 2 * Math.PI;
+      sim.x[i] = r * Math.cos(a); sim.y[i] = r * Math.sin(a);
+      sim.hx[i] = Math.cos(h); sim.hy[i] = Math.sin(h);
+    }
+    return sim;
+  }
+  function step(sim, p) {
+    const { n, x, y, hx, hy, nx, ny, rnd } = sim;
+    const ro = 1 + p.ro, ra = ro + p.ra, ra2 = ra * ra, cosBlind = Math.cos((p.fov / 2) * RAD);
+    const maxTurn = p.turn * RAD * DT;
+    for (let i = 0; i < n; i++) {
+      let rx = 0, ry = 0, rep = 0, ox = 0, oy = 0, ax = 0, ay = 0;
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const dx = x[j] - x[i], dy = y[j] - y[i], d2 = dx * dx + dy * dy;
+        if (d2 > ra2 || d2 === 0) continue;
+        const d = Math.sqrt(d2);
+        if (d < 1) { rx -= dx / d; ry -= dy / d; rep++; continue; }
+        if ((dx * hx[i] + dy * hy[i]) / d < cosBlind) continue; // 在身後的盲區裡
+        if (d < ro) { ox += hx[j]; oy += hy[j]; } else { ax += dx / d; ay += dy / d; }
+      }
+      let tx, ty;
+      if (rep) { tx = rx; ty = ry; }
+      else {
+        const o = ox * ox + oy * oy > 1e-12, a = ax * ax + ay * ay > 1e-12;
+        if (o && a) { tx = 0.5 * (ox + ax); ty = 0.5 * (oy + ay); }
+        else if (o) { tx = ox; ty = oy; }
+        else if (a) { tx = ax; ty = ay; }
+        else { tx = hx[i]; ty = hy[i]; }
+      }
+      // 想去的方向加一點雜訊，再受限於每步最多能轉的角度
+      const want = Math.atan2(ty, tx) + p.noise * Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+      const cur = Math.atan2(hy[i], hx[i]);
+      let diff = want - cur;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const ang = cur + M.clamp(diff, -maxTurn, maxTurn);
+      nx[i] = Math.cos(ang); ny[i] = Math.sin(ang);
+    }
+    for (let i = 0; i < n; i++) {
+      hx[i] = nx[i]; hy[i] = ny[i];
+      x[i] += hx[i] * SPEED * DT; y[i] += hy[i] * SPEED * DT;
+    }
+    // 落單的魚會越游越遠，所以先用中位數找出主群，只拿主群算中心與狀態
+    const mx = median(x), my = median(y), ds = new Float32Array(n);
+    for (let i = 0; i < n; i++) ds[i] = Math.hypot(x[i] - mx, y[i] - my);
+    const lim = Math.max(3, median(ds) * 2.2);
+    let m = 0, cx = 0, cy = 0, sx = 0, sy = 0;
+    for (let i = 0; i < n; i++) if (ds[i] <= lim) { m++; cx += x[i]; cy += y[i]; sx += hx[i]; sy += hy[i]; }
+    cx /= m; cy /= m;
+    // 極化 P：大家方向一致的程度；旋轉 R：繞著群中心轉的程度
+    let rot = 0, far = 0;
+    for (let i = 0; i < n; i++) if (ds[i] <= lim) {
+      const dx = x[i] - cx, dy = y[i] - cy, d = Math.hypot(dx, dy) || 1;
+      rot += (dx * hy[i] - dy * hx[i]) / d;
+      if (d > far) far = d;
+    }
+    const k = 0.04;
+    sim.P += (Math.hypot(sx, sy) / m - sim.P) * k;
+    sim.R += (Math.abs(rot) / m - sim.R) * k;
+    sim.core += (m / n - sim.core) * k;
+    sim.cx = cx; sim.cy = cy;
+    sim.ext += (Math.max(4, far * 1.2) - sim.ext) * 0.05;
+    sim.loose = far > 2.5 * ra; // 主群自己也拉得比視野大得多：整群散了
+    sim.t += DT;
+  }
+  function median(a) {
+    const b = Float32Array.from(a).sort();
+    return b[b.length >> 1];
+  }
+  function classify(sim) {
+    if (sim.t < 12) return 0;
+    if (sim.core < 0.7 || sim.loose) return 5;
+    if (sim.P > 0.75) return 3;
+    if (sim.R > 0.5 && sim.P < 0.5) return 2;
+    if (sim.P < 0.35 && sim.R < 0.4) return 1;
+    return 4;
+  }
+  // --- end sim ---
+
+  const NAMES = ['還在成形', '亂轉的一團（swarm）', '環游（torus）', '平行群游', '過渡狀態', '散開了'];
+  const HUES = [40, 215, 168, 32, 280, 0];
+
+  function draw(ctx, w, h, p, view) {
+    const slot = view.slot, n = view.cell ? 40 : Math.round(p.n);
+    const key = [n, view.epoch, view.cell ? [p.ro, p.ra].join() : ''].join('|');
+    if (slot.key !== key) { slot.sim = make(n, 5 + view.epoch * 13); slot.key = key; }
+    const sim = slot.sim;
+    for (let i = 0; i < (view.cell ? 2 : 3); i++) step(sim, p);
+    const state = classify(sim), dark = view.colors.dark;
+    const scale = (Math.min(w, h) * 0.46) / sim.ext, len = Math.max(view.cell ? 3 : 5, scale * 0.9);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = view.cell ? 1.3 : 2;
+    ctx.strokeStyle = `hsl(${HUES[state]},${state && state < 5 ? 62 : 6}%,${dark ? 68 : 38}%)`;
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath();
+    for (let i = 0; i < sim.n; i++) {
+      const X = w / 2 + (sim.x[i] - sim.cx) * scale, Y = h / 2 - (sim.y[i] - sim.cy) * scale;
+      ctx.moveTo(X - sim.hx[i] * len, Y + sim.hy[i] * len);
+      ctx.lineTo(X, Y);
+    }
+    ctx.stroke();
+    // 頭的位置點一個圓，看得出朝哪裡游
+    ctx.beginPath();
+    const r = view.cell ? 1.5 : 2.6;
+    for (let i = 0; i < sim.n; i++) {
+      const X = w / 2 + (sim.x[i] - sim.cx) * scale, Y = h / 2 - (sim.y[i] - sim.cy) * scale;
+      ctx.moveTo(X + r, Y);
+      ctx.arc(X, Y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (!view.cell) {
+      ctx.fillStyle = view.colors.dim;
+      ctx.font = '12px ui-monospace, Menlo, monospace';
+      ctx.fillText(`極化 P = ${sim.P.toFixed(2)} · 旋轉 R = ${sim.R.toFixed(2)} → ${NAMES[state]}`, 12, 20);
+    }
+  }
+
+  M.app({
+    title: 'Couzin 群游',
+    subtitle: '每條魚只看三圈鄰居：太近就閃、中間圈對齊方向、外圈靠過去。調對齊區寬度 <i>Δr<sub>o</sub></i> 與吸引區寬度 <i>Δr<sub>a</sub></i>，整群就在亂轉、環游、平行群游之間切換',
+    live: true,
+    params: [
+      { key: 'ro', sym: 'Δrₒ', label: '<i>Δr<sub>o</sub></i> 對齊區寬度', min: 0, max: 16, step: 0.25, value: 4, hint: '0 → 完全不對齊，只會聚成一團' },
+      { key: 'ra', sym: 'Δrₐ', label: '<i>Δr<sub>a</sub></i> 吸引區寬度', min: 0, max: 16, step: 0.25, value: 12, hint: '太小整群會散掉' },
+      { key: 'fov', sym: '視野', label: '視野角度', min: 180, max: 360, step: 5, value: 270, hint: '身後看不到的盲區 = 360° − 視野' },
+      { key: 'turn', sym: 'θ', label: '<i>θ</i> 每秒最多轉幾度', min: 20, max: 120, step: 5, value: 40, hint: '轉彎的靈活度' },
+      { key: 'noise', sym: 'σ', label: '<i>σ</i> 方向雜訊', min: 0, max: 0.6, step: 0.01, value: 0.05, hint: '每一步決定方向時的隨機誤差（弧度）' },
+      { key: 'n', sym: 'N', label: '<i>N</i> 魚的數量', min: 20, max: 160, step: 10, value: 100, hint: '矩陣縮圖固定 40 條' },
+    ],
+    matrix: { x: { key: 'ro', values: [0, 1, 2, 4, 8] }, y: { key: 'ra', values: [14, 12, 10, 8, 5] } },
+    presets: [
+      { name: '亂轉的一團', values: { ro: 0, ra: 12, fov: 270, turn: 40, noise: 0.05 } },
+      { name: '環游', values: { ro: 4, ra: 12, fov: 270, turn: 40, noise: 0.05 } },
+      { name: '平行群游', values: { ro: 12, ra: 8, fov: 270, turn: 40, noise: 0.05 } },
+      { name: '散開', values: { ro: 2, ra: 5, fov: 270, turn: 40, noise: 0.05 } },
+    ],
+    describe: () => '狀態用量出來的極化 P 與旋轉 R 判斷，顯示在畫布左上角',
+    hint: (mode, text) => (mode === 0 ? '顏色代表量到的狀態：藍 = 亂轉、綠 = 環游、橘 = 平行、紫 = 過渡、灰 = 散開 · 點任一格放大' : '滑桿即時生效，不會重來：慢慢調 Δrₒ 可以看到狀態切換'),
+    note: '鏡頭跟著群的中心走，並自動縮放到涵蓋九成的魚。同一組參數從不同的起點出發，可能落在不同狀態；原論文也發現狀態取決於參數是怎麼調過來的（遲滯）。',
+    draw,
+  });
+})();
+</script>
+</body>
+</html>
